@@ -1,0 +1,14 @@
+RANDOM_STATE = 42
+
+# model constants
+INPUT_DIM = 5
+HIDDEN_DIM = 20
+LAYER_DIM = 3
+OUTPUT_DIM = 1
+
+# training constants
+LEARNING_RATE = 0.001
+
+BATCH_SIZE = 20
+N_ITERS = 300000
+PRINT_STEPS = 500

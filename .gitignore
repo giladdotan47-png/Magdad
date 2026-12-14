@@ -1,0 +1,13 @@
+# python
+__pycache__/
+.venv/
+.cmlenv/
+
+# editors and mac
+.idea/
+.DS_Store
+
+# runs and videos
+recordings/
+*.mp4
+*.MP4
