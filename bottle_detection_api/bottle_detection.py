@@ -1,4 +1,5 @@
 # imports
+import copy
 import math
 import os, sys
 import cv2
@@ -18,19 +19,37 @@ else:
 
 # main function, used function are below
 def find_bottle(image):
+    """
+    this function is called by the user to find the bottle in videos
+    it returns a dictionary with the following keys:
+    'found' (bool),
+    'bottle_center' (tuple): the position if the center of the bottle
+    "cap_center"(tuple): the position if the cap
+    "sure" (bool)
+
+    """
     mask = find_mask(image)
     if mask is None:
         return {"found": False, "bottle_center": None, "cap_center": None, "sure": False}
 
+    # finding the geometric mean
     bottle_points = find_bottle_points(mask)
     bottle_center = find_center(bottle_points)
+
     narrow_end = find_farthest_point(bottle_points, bottle_center)
     wide_end = find_farthest_point(bottle_points, narrow_end)
 
+    # until now, we found the mean, and the furthest point we assumed to be the cap
+    # we assumed the furthest point from the cap is the bottom of the bottle
+
+
+    # we find all the red points near the cap and near the bottom
     red_points = find_red_points(image, bottle_points)
     red_at_narrow_end = find_points_at_end(red_points, narrow_end, wide_end)
     red_at_wide_end = find_points_at_end(red_points, wide_end, narrow_end)
 
+
+    # we decide we the cap is based on where there is more red points
     enough_red_at_narrow_end = len(red_at_narrow_end) >= 5
     enough_red_at_wide_end = len(red_at_wide_end) >= 5
     more_red_at_narrow_end = len(red_at_narrow_end) > len(red_at_wide_end)
@@ -44,13 +63,17 @@ def find_bottle(image):
         points_at_narrow_end = find_points_at_end(bottle_points, narrow_end, wide_end)
         cap_center = find_center(points_at_narrow_end)
 
+    # the detection is accurate or not
     sure = cap_is_at_narrow_end and not touches_edge(mask)
 
     # return format to be worked with, most important API detail
     return {'found': True, 'bottle_center': bottle_center, "cap_center": cap_center, "sure": sure}
 
-
 def find_mask(image):
+    """
+    this function finds the outline of the bottle
+    this function returns a list of tuples, each tuple is the coords of an outline point
+    """
     results = model(image, retina_masks=True, verbose=False)
     result = results[0]
 
@@ -62,8 +85,11 @@ def find_mask(image):
     best_mask = masks[0]
     return best_mask.cpu().numpy()
 
-
 def find_bottle_points(mask):
+    """
+    this function finds all the points inside the bottle
+    and returns them as a list of coordinates (tuples)
+    """
     left, top, width, height = cv2.boundingRect(mask)
     right = left + width
     bottom = top + height
@@ -81,7 +107,6 @@ def find_bottle_points(mask):
 
     return bottle_points
 
-
 def find_center(points):
     sum_x = 0
     sum_y = 0
@@ -93,7 +118,6 @@ def find_center(points):
     center_y = round(sum_y / len(points))
     return (center_x, center_y)
 
-
 def find_farthest_point(points, from_point):
     farthest_point = points[0]
     farthest_distance = 0
@@ -104,14 +128,17 @@ def find_farthest_point(points, from_point):
             farthest_distance = distance
     return farthest_point
 
-
 def find_distance(point_1, point_2):
     dx = point_1[0] - point_2[0]
     dy = point_1[1] - point_2[1]
     return math.sqrt(dx * dx + dy * dy)
 
-
 def find_red_points(image, points):
+    """
+    this function finds all the red points in the image
+    this function returns a list of tuples.
+    each tuple is the coords for the red point
+    """
     red_points = []
     for point in points:
         x = point[0]
@@ -120,7 +147,6 @@ def find_red_points(image, points):
         if is_red(pixel):
             red_points.append(point)
     return red_points
-
 
 def is_red(pixel):
     blue = pixel[0]
@@ -133,7 +159,6 @@ def is_red(pixel):
 
     return bright_enough and green_is_low and blue_is_low
 
-
 def find_points_at_end(points, end, other_end):
     bottle_length = find_distance(end, other_end)
 
@@ -145,7 +170,6 @@ def find_points_at_end(points, end, other_end):
         if point_is_at_end:
             points_at_end.append(point)
     return points_at_end
-
 
 def touches_edge(mask):
     left, top, width, height = cv2.boundingRect(mask)
@@ -161,8 +185,12 @@ def touches_edge(mask):
 
     return touches_left or touches_top or touches_right or touches_bottom
 
-
 def draw_bottle(image, bottle):
+    """
+    this function draws a line between the center of the bottle to the center of the cap
+    the line is green if we have successfully detected the bottle and yellow
+    if the model is not sure
+    """
     if not bottle["found"]:
         return
 
@@ -184,14 +212,15 @@ def draw_bottle(image, bottle):
     cv2.circle(image, cap_center, 10, yellow, -1)
     # cv2.imshow("debug", image)
 
-
 def draw_on_image(image_file, result_file):
+    """
+    this function saves the bottle's line onto the picture
+    """
     image = cv2.imread(image_file)
     bottle = find_bottle(image)
     draw_bottle(image, bottle)
     cv2.imwrite(result_file, image)
     return bottle
-
 
 def draw_on_video(video_file, result_file):
     video = cv2.VideoCapture(video_file)
@@ -216,8 +245,10 @@ def draw_on_video(video_file, result_file):
     result_video.release()
     return bottles
 
-
 def draw_on_camera(camera_number):
+    """
+    this function draws the bottle's line on the camera's feed
+    """
     camera = cv2.VideoCapture(camera_number)
     ok, frame = camera.read()
 
