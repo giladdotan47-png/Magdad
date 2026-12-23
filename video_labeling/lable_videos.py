@@ -1,7 +1,10 @@
-from static_values import *
-from live_parameters_handler import LiveParametersHandler
 import cv2
 
+from static_values import *
+import bottle_detection_api.bottle_detection as detectionAPI
+from live_parameters_handler import liveParametersHandler as LPH_API
+import cv2_handler
+import time
 
 def get_long_videos_names() -> list:
     return sorted(
@@ -13,99 +16,236 @@ def remove_not_sures_frames(bottle_positions, cap_positions, model_sures):
     """
     this function removes all the frames where the detection is not 100% accurate and replace with -1
     """
-    pass
+    raise NotImplementedError
 
-def detect_from_long_vid(video):
-    if cont:
-        # Filter individual flip attempts by their detected segment duration.
-        # The duration includes PAD_START/PAD_END frames added by find_attempts.
-        segments = []
-        for attempt_start, attempt_end in all_segments:
-            attempt_duration = (attempt_end - attempt_start + 1) / FRAME_RATE
-            if attempt_duration < MIN_ATTEMPT_DURATION_SECONDS:
-                n_short_attempts += 1
-                print(
-                    f"  SKIPPED short attempt: frames {attempt_start}-{attempt_end}, "
-                    f"duration={attempt_duration:.3f}s "
-                    f"(< {MIN_ATTEMPT_DURATION_SECONDS:.3f}s)"
-                )
-                continue
-            segments.append((attempt_start, attempt_end))
+def filter_frames(frames_detections : list):
+    # filter out videos which are too short
+    print(len(frames_detections), FRAME_DURATION)
+    if len(frames_detections) * FRAME_DURATION < MIN_ATTEMPT_DURATION_SECONDS:
+        print("too short")
+        return []
 
-        upright = infer_upright_sign(valid, bottle, capc)
-        print(f"  {len(segments)} attempts kept out of {len(all_segments)} "
-              f"(upright bottle = cap has the "
-              f"{'larger' if upright > 0 else 'smaller'} z)")
+    if len(frames_detections) < MIN_FRAMES_PER_ATTEMPT:
+        print("too few frames")
+        return []
 
-        dropped_here = 0
-        for n, (s, e) in enumerate(segments, start=1):
-            name = f"{video.stem}_{n:03d}"
-            k = find_label_frame(valid, bottle, capc, s, e, upright)
-            if n <= NUM_CLIPS_TO_SAVE:
-                save_signal_plot(video, n, s, e, k, valid, bottle, capc, upright)
-            # Keep only attempts with a label frame and at least one usable input frame before it.
-            if k is None or k <= s or not np.any(valid[s:k]):
-                dropped_here += 1
-                continue
+    # filter out videos which have too many misses detections
+    missed_frames_counter = 0
+    for frame in frames_detections:
+        if frame[0] == NOT_FOUND_SYMBOL:
+            missed_frames_counter += 1
 
-            # The label uses the same frame-relative scale as every input coordinate.
-            z_pred = norm(bottle[k][1], frame_height)
-            if not 0 <= z_pred <= 1:
-                n_out_of_range += 1
-            frame_number = k - s + 1  # 1-based, counted from the start of the attempt
+    if missed_frames_counter > MAX_FRAME_MISSES_PER_VID:
+        print(f"too many frames missed: {missed_frames_counter}")
+        return []
 
-            rows.append(attempt_row(
-                name, z_pred, frame_number, s, k, valid, bottle, capc,
-                frame_width, frame_height
-            ))
-            segment_log.append([name, video.name, s, e, k])
-        if dropped_here:
-            print(f"  {dropped_here} attempts dropped (no label frame found)")
-        n_dropped += dropped_here
+    return frames_detections
 
-        if NUM_CLIPS_TO_SAVE > 0:
-            write_clips(video, segments, NUM_CLIPS_TO_SAVE)
+def find_label(frames_detections):
+    return 123
 
-    if not rows:
-        sys.exit("No labeled attempts - try lowering MOVE_PX / MIN_OFFSET_PX, setting USE_SURE = False, "
-                 "or setting UPRIGHT_SIGN by hand (+1 / -1)")
+def detect_from_short_vid(long_vid_path, frames, short_vid_number):
+    """
+    this function detects the bottle in each short clip of a throw
+    and saves it in the right format
+    """
 
-    print(
-        f"\nSaved {len(rows)} rows to {OUTPUT_CSV}; "
-        f"{n_short_attempts} short attempts filtered; "
-        f"{n_dropped} attempts dropped because no usable label was found."
-    )
-    if n_out_of_range:
-        print(f"Note: {n_out_of_range} label z coordinates fall outside 0-1 "
-              "(the detected bottle center is outside the frame's vertical pixel bounds).")
+    # we save in the following format:
+    # (list)[frames (tuple) : (<bottle pos>, <cap pos>, <duration)]
+    frames_detections = []
 
-    if USE_SURE:
-        bottle_positions, cap_positions = remove_not_sures_frames(bottle_positions, cap_positions, model_sures)
+    # making detections for each frame
+    frame_idx = -1
+    for frame in frames:
+        frame_idx += 1
+        print(f"{frame_idx} / {len(frames)}")
+        # detecting the frames from each short vid
+        detected = detectionAPI.find_bottle(frame)
+        if detected and detected["found"]:
+            if USE_SURE and not bool(detected["sure"]):
+                frames_detections.append((float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
+                                          float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
+                                          FRAME_DURATION))
+
+            frames_detections.append((float(detected["bottle_center"][0]), 0, float(detected["bottle_center"][1]),
+                                      float(detected["cap_center"][0]), 0, float(detected["cap_center"][1]),
+                                      FRAME_DURATION))
+        else:
+            frames_detections.append((float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
+                                      float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
+                                      FRAME_DURATION))
+
+    # filtering out invalid frames
+    frames_detections = filter_frames(frames_detections)
+    if frames_detections == []:
+        print("vid didn't pass")
+        return False
+
+    # classifying the label
+    label = find_label(frames_detections)
+
+    # saving the results
+    cv2_handler.save_short_vid_processed_data(frames_detections, label, long_vid_path, short_vid_number)
+    cv2_handler.save_short_vid(frames, long_vid_path, short_vid_number)
+    print("video saved\n\n\n")
+
+    return True
+
+def detect_from_long_vid(vid_path : Path, cap):
+    # check if we need to continue from last frame detected:
+    skip = LPH_API.get_last_processed_frame(vid_path.name)
+    if LPH_API.check_if_video_stopped_while_running(vid_path.name):
+        print(f"returning to frame No. {skip}")
+
+    skip = 0
+
+    short_vid_number = 0
+    frame_idx = -1
+
+    last_gap_idx = skip
+    last_frame_is_gap = True
+
+    short_vid_recorder = []
+    prev_frame = None
+
+    vid_started = False
+    vid_ended = True
+
+    #_dmb = 1
+    while True:
+        ret, frame = cap.read()
+
+        if not ret:
+            cap.release()
+        #_dmb += 1
+
+        ####################################################################################################################################
+        ####################################################################################################################################
+        ####################################################################################################################################
+        ####################################################################################################################################
+        ####################################################################################################################################
+        #if _dmb % 10 == 0:
+        #    _dmb = 1
+        #    continue
+
+        frame_idx += 1
+
+        if frame_idx == 0:
+            prev_frame = frame
+
+        # skipping frames we already proccessed
+        if frame_idx < skip:
+            continue
+
+        # dividing videos by the gaps for detection
+        # we say that there is a bottle in the video if there is red
+
+        # we start counting the gap if we don't find a bottle
+
+        if frame_idx % 30 == 0:
+            print(f"frame No. {frame_idx}, last_frame_is_gap = {last_frame_is_gap}, last_gap_idx = {last_gap_idx}",
+                  cv2_handler.is_bottle_in_frame(frame), cv2_handler.moved_enough(frame, prev_frame))
+
+        if vid_ended and cv2_handler.moved_enough(frame, prev_frame) and cv2_handler.is_bottle_in_frame(frame):
+            print("started recording")
+            vid_started = True
+            vid_ended = False
+            last_gap_idx = frame_idx
+
+        if vid_started:
+            #print("!" * 50)
+            short_vid_recorder.append(frame)
+
+        if (last_frame_is_gap and (frame_idx - last_gap_idx) > GAP_TOL and vid_started):
+
+            print(len(short_vid_recorder), (frame_idx - last_gap_idx))
+            short_vid_recorder = short_vid_recorder[:-(frame_idx - last_gap_idx)]
+            print(f"starting to process video No. {short_vid_number} of length {len(short_vid_recorder)}")
+            # starting to process the short_video
+            detect_from_short_vid(vid_path, short_vid_recorder, short_vid_number)
+            short_vid_number += 1
+
+            last_gap_idx = frame_idx
+            vid_started = False
+            vid_ended = True
+
+        if (last_frame_is_gap and (frame_idx - last_gap_idx) > GAP_TOL) or vid_ended:
+            # we start recording a new video whenever a big gap ends
+            short_vid_recorder = []
+            vid_started = False
+            vid_ended = True
+            #print("cleared recording----------------------------------------------------------------------------")
+
+        if (not cv2_handler.is_bottle_in_frame(frame)) or (not cv2_handler.moved_enough(frame, prev_frame)):
+            last_frame_is_gap = True
+        else:
+            last_gap_idx = frame_idx
+            last_frame_is_gap = False
+
+        if frame_idx % 30 == 0:
+            cv2.imshow("a", cv2.resize(frame, (300, 300)))
+            cv2.waitKey(10)
+        # cv2.destroyAllWindows()
+
+        prev_frame = frame
+
+        if False:
+            print(f"frame No. {frame_idx}, last_frame_is_gap = {last_frame_is_gap}, last_gap_idx = {last_gap_idx}", cv2_handler.is_bottle_in_frame(frame), cv2_handler.moved_enough(frame, prev_frame))
+
+            if (last_frame_is_gap and (frame_idx - last_gap_idx) > GAP_TOL
+                    and cv2_handler.moved_enough(frame, prev_frame)):
+                short_vid_recorder = short_vid_recorder[:-GAP_TOL]
+                print(f"starting to process video of length {len(short_vid_recorder)}")
+                # starting to process the short_video
+                detect_from_short_vid(vid_path, short_vid_recorder[:-(frame_idx - last_gap_idx)], short_vid_number)
+                short_vid_number += 1
+
+            if last_frame_is_gap and (frame_idx - last_gap_idx) > GAP_TOL:
+                # we start recording a new video whenever a big gap ends
+                short_vid_recorder = []
+                print("cleared recording")
+
+            if (not cv2_handler.is_bottle_in_frame(frame)) or (not cv2_handler.moved_enough(frame, prev_frame)):
+                last_frame_is_gap = True
+            else:
+                last_gap_idx = frame_idx
+                last_frame_is_gap = False
+
+            #if cv2_handler.moved_enough(frame, prev_frame):
+            #    print("added frame----------------")
+            short_vid_recorder.append(frame)
+
+
+            if frame_idx % 10 == 0:
+                cv2.imshow("a", cv2.resize(frame, (300, 300)))
+                cv2.waitKey(10)
+            #cv2.destroyAllWindows()
+
+            prev_frame = frame
+
+
+
 
 def main():
     videos = get_long_videos_names()
     print(f"detected videos = {videos}")
 
     # removing all the long videos we already processed
-    videos = videos[:videos.index(LiveParametersHandler.get_last_long_video_processed())]
+    videos = list(set(videos) - set(LPH_API.get_processed_long_videos()))
     print(f"remaining videos = {videos}")
+
+    print("\n\n")
 
     for video in videos:
         # loading the video
-        cap = cv2.VideoCapture(str(video))
+        cap = cv2_handler.load_frames_for_vid(video)
 
-        # making sure it had opened
-        if not cap.isOpened():
-            print(f"Error: Could not open video \"{video}\"")
-            exit()
-
-        print(f"{video.name}")
-        vid_width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-        vid_height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        print(f"processing {video.name}")
+        vid_width, vid_height = cv2_handler.get_dimensions(cap)
         print(f"vid's frame size: {vid_width}x{vid_height}")
 
         # detecting the bottle from each vid's frame and saving it
-        detect_from_long_vid(video)
+        detect_from_long_vid(video, cap)
 
 if __name__ == "__main__":
     main()

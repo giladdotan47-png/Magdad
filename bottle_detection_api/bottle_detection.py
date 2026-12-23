@@ -143,7 +143,7 @@ def find_red_points(image, points):
     for point in points:
         x = point[0]
         y = point[1]
-        pixel = image[y][x]
+        pixel = image[y, x]
         if is_red(pixel):
             red_points.append(point)
     return red_points
