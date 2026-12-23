@@ -101,7 +101,7 @@ def moved_enough(frame, prev_frame):
 
     #print(dist(red_mean, prev_red_mean))
 
-    return dist(red_mean, prev_red_mean) > 300
+    return dist(red_mean, prev_red_mean) > MOVED_ENOUGH_THRESHOLD
 
 
 def is_bottle_in_frame(frame):

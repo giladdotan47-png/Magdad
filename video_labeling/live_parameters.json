@@ -1,5 +1,1 @@
-{
-  "processed_long_videos": [],
-  "stopped_videos_names": [],
-  "videos_checkpoints": {}
-}
+{"processed_long_videos": [], "stopped_videos_names": ["vid3_GoPro.mp4"], "videos_checkpoints": {"vid3_GoPro.mp4": {"last_skip": 91, "last_short_vid_number": 0}}}

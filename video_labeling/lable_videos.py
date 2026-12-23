@@ -4,7 +4,6 @@ from static_values import *
 import bottle_detection_api.bottle_detection as detectionAPI
 from live_parameters_handler import liveParametersHandler as LPH_API
 import cv2_handler
-import time
 
 def get_long_videos_names() -> list:
     return sorted(
@@ -58,7 +57,7 @@ def detect_from_short_vid(long_vid_path, frames, short_vid_number):
     frame_idx = -1
     for frame in frames:
         frame_idx += 1
-        print(f"{frame_idx} / {len(frames)}")
+
         # detecting the frames from each short vid
         detected = detectionAPI.find_bottle(frame)
         if detected and detected["found"]:
@@ -92,14 +91,22 @@ def detect_from_short_vid(long_vid_path, frames, short_vid_number):
     return True
 
 def detect_from_long_vid(vid_path : Path, cap):
+    # making sure to return to this video if we stop in the middle
+    LPH_API.add_stopped_while_running_video(vid_path.name)
+
     # check if we need to continue from last frame detected:
-    skip = LPH_API.get_last_processed_frame(vid_path.name)
     if LPH_API.check_if_video_stopped_while_running(vid_path.name):
-        print(f"returning to frame No. {skip}")
+        state = LPH_API.load_long_vid_state(vid_path.name)
 
-    skip = 0
+        skip = state["skip"]
+        short_vid_number = state["short_vid_number"]
 
-    short_vid_number = 0
+        short_vid_number = short_vid_number + 1
+        print(f"returning to frame No. {skip} with short clip No. {short_vid_number}")
+    else:
+        skip = 0
+        short_vid_number = 0
+
     frame_idx = -1
 
     last_gap_idx = skip
@@ -111,22 +118,11 @@ def detect_from_long_vid(vid_path : Path, cap):
     vid_started = False
     vid_ended = True
 
-    #_dmb = 1
     while True:
         ret, frame = cap.read()
 
         if not ret:
             cap.release()
-        #_dmb += 1
-
-        ####################################################################################################################################
-        ####################################################################################################################################
-        ####################################################################################################################################
-        ####################################################################################################################################
-        ####################################################################################################################################
-        #if _dmb % 10 == 0:
-        #    _dmb = 1
-        #    continue
 
         frame_idx += 1
 
@@ -138,101 +134,77 @@ def detect_from_long_vid(vid_path : Path, cap):
             continue
 
         # dividing videos by the gaps for detection
-        # we say that there is a bottle in the video if there is red
-
+        # we say that there is a bottle in the video if there is enough red
         # we start counting the gap if we don't find a bottle
+
+        # pre-calculating to save time
+        moved_enough = cv2_handler.moved_enough(frame, prev_frame)
+        bottle_in_frame = cv2_handler.is_bottle_in_frame(frame)
 
         if frame_idx % 30 == 0:
             print(f"frame No. {frame_idx}, last_frame_is_gap = {last_frame_is_gap}, last_gap_idx = {last_gap_idx}",
-                  cv2_handler.is_bottle_in_frame(frame), cv2_handler.moved_enough(frame, prev_frame))
+                  bottle_in_frame, moved_enough)
 
-        if vid_ended and cv2_handler.moved_enough(frame, prev_frame) and cv2_handler.is_bottle_in_frame(frame):
+        # detecting the start of the video
+        if vid_ended and moved_enough and bottle_in_frame:
             print("started recording")
             vid_started = True
             vid_ended = False
             last_gap_idx = frame_idx
 
+        # recording the frames if the video had started
         if vid_started:
-            #print("!" * 50)
             short_vid_recorder.append(frame)
 
         if (last_frame_is_gap and (frame_idx - last_gap_idx) > GAP_TOL and vid_started):
-
-            print(len(short_vid_recorder), (frame_idx - last_gap_idx))
+            # removing the gap
             short_vid_recorder = short_vid_recorder[:-(frame_idx - last_gap_idx)]
             print(f"starting to process video No. {short_vid_number} of length {len(short_vid_recorder)}")
+
             # starting to process the short_video
             detect_from_short_vid(vid_path, short_vid_recorder, short_vid_number)
-            short_vid_number += 1
 
+            # saving checkpoint
+            LPH_API.save_checkpoint(vid_path.name, frame_idx, short_vid_number)
+
+            short_vid_number += 1
             last_gap_idx = frame_idx
             vid_started = False
             vid_ended = True
 
+        # if the video had ended, we don't save the frames
         if (last_frame_is_gap and (frame_idx - last_gap_idx) > GAP_TOL) or vid_ended:
-            # we start recording a new video whenever a big gap ends
             short_vid_recorder = []
             vid_started = False
             vid_ended = True
             #print("cleared recording----------------------------------------------------------------------------")
 
-        if (not cv2_handler.is_bottle_in_frame(frame)) or (not cv2_handler.moved_enough(frame, prev_frame)):
-            last_frame_is_gap = True
-        else:
+        if bottle_in_frame and moved_enough:
             last_gap_idx = frame_idx
             last_frame_is_gap = False
+        else:
+            last_frame_is_gap = True
 
-        if frame_idx % 30 == 0:
-            cv2.imshow("a", cv2.resize(frame, (300, 300)))
-            cv2.waitKey(10)
-        # cv2.destroyAllWindows()
+        #if frame_idx % 30 == 0:
+        #    cv2.imshow("a", cv2.resize(frame, (300, 300)))
+        #    cv2.waitKey(10)
 
+        # saving the last frame
         prev_frame = frame
 
-        if False:
-            print(f"frame No. {frame_idx}, last_frame_is_gap = {last_frame_is_gap}, last_gap_idx = {last_gap_idx}", cv2_handler.is_bottle_in_frame(frame), cv2_handler.moved_enough(frame, prev_frame))
-
-            if (last_frame_is_gap and (frame_idx - last_gap_idx) > GAP_TOL
-                    and cv2_handler.moved_enough(frame, prev_frame)):
-                short_vid_recorder = short_vid_recorder[:-GAP_TOL]
-                print(f"starting to process video of length {len(short_vid_recorder)}")
-                # starting to process the short_video
-                detect_from_short_vid(vid_path, short_vid_recorder[:-(frame_idx - last_gap_idx)], short_vid_number)
-                short_vid_number += 1
-
-            if last_frame_is_gap and (frame_idx - last_gap_idx) > GAP_TOL:
-                # we start recording a new video whenever a big gap ends
-                short_vid_recorder = []
-                print("cleared recording")
-
-            if (not cv2_handler.is_bottle_in_frame(frame)) or (not cv2_handler.moved_enough(frame, prev_frame)):
-                last_frame_is_gap = True
-            else:
-                last_gap_idx = frame_idx
-                last_frame_is_gap = False
-
-            #if cv2_handler.moved_enough(frame, prev_frame):
-            #    print("added frame----------------")
-            short_vid_recorder.append(frame)
-
-
-            if frame_idx % 10 == 0:
-                cv2.imshow("a", cv2.resize(frame, (300, 300)))
-                cv2.waitKey(10)
-            #cv2.destroyAllWindows()
-
-            prev_frame = frame
-
-
-
+    #cv2.destroyAllWindows()
 
 def main():
     videos = get_long_videos_names()
-    print(f"detected videos = {videos}")
+    print(f"detected videos:")
+    for vid in videos:
+        print(vid.name)
 
     # removing all the long videos we already processed
     videos = list(set(videos) - set(LPH_API.get_processed_long_videos()))
-    print(f"remaining videos = {videos}")
+    print(f"\nremaining videos:")
+    for vid in videos:
+        print(vid.name)
 
     print("\n\n")
 
@@ -246,6 +218,9 @@ def main():
 
         # detecting the bottle from each vid's frame and saving it
         detect_from_long_vid(video, cap)
+
+        # marking that we finished processing this video
+        LPH_API.add_processed_long_videos(video)
 
 if __name__ == "__main__":
     main()
