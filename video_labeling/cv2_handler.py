@@ -1,5 +1,4 @@
 import cv2
-import bottle_detection_api.bottle_detection as detectionAPI
 from static_values import *
 import numpy as np
 import csv_combiner
@@ -140,9 +139,20 @@ def is_bottle_in_frame(frame):
     #r = detectionAPI.find_bottle(frame)
     #return r["found"]
 
+def is_glove_in_frame(frame):
+    mask = mask_blue(frame)
+    blue_pixel_count = cv2.countNonZero(mask)
+
+    return blue_pixel_count > MIN_POINTS_PER_HAND
+
 def get_mean_blue(frame):
     mask = mask_blue(frame)
     mean_blue = get_mean_mask(mask)
+
+    blue_mask = mask_blue(frame)
+
+    # cv2.imshow("blue_mask", cv2.resize(blue_mask, (300, 300)))
+
     return mean_blue
 
 def save_short_vid(frames, long_vid_path : Path, short_vid_number : int):

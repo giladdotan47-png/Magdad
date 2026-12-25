@@ -43,125 +43,6 @@ def postprocess_filter(frames_detections : list):
 
     return frames_detections
 
-def find_label(frames_detections):
-    """
-    this function gets a processed video and finds the right height to predict
-    this function returns the cutted frames and then the right label
-    """
-
-    # (list)[frames (tuple) : (<bottle pos>, <cap pos>, <duration)]
-
-    # find the right height from the end
-    for i in range(1, len(frames_detections) + 1):
-        frame = frames_detections[len(frames_detections) - i]
-        x_bottle = frame[0]
-        x_cap = frame[3]
-
-        # finding verticality
-        if abs(x_bottle - x_cap) < MAX_DIFF_OF_VERTICAL_BOTTLE:
-            frames_detections = frames_detections[:- i + 1]
-            return frames_detections, frame[2]
-
-def detect_from_short_vid(long_vid_path, frames, short_vid_number):
-    """
-    this function detects the bottle in each short clip of a throw
-    and saves it in the right format
-    """
-
-    if not preprocess_filter(frames):
-        print("vid didn't pass")
-        return False
-
-    # we save in the following format:
-    # (list)[frames (tuple) : (<bottle pos>, <cap pos>, <duration)]
-    frames_detections = []
-
-    # making detections for each frame
-    frame_idx = -1
-    bottle_in_hand = True
-    final_frames = []
-
-    label = -1
-
-    for frame in frames:
-        frame_idx += 1
-        print(f"{frame_idx} / {len(frames)}")
-
-        blue_mean = cv2_handler.get_mean_blue(frame)
-
-        # detecting the frames from each short vid
-        detected = detectionAPI.find_bottle(frame)
-
-        if detected and detected["found"]:
-            img = cv2.line(frame, (int(detected["bottle_center"][0]), int(detected["bottle_center"][1])),
-                           (int(detected["cap_center"][0]), int(detected["cap_center"][1])),
-                           (255, 0, 0), 3)
-            cv2.imshow("frame", cv2.resize(img, (300, 300)))
-            cv2.waitKey(10)
-            print(detected)
-        if (bottle_in_hand and detected and detected["found"] and
-                cv2_handler.dist(blue_mean, detected["bottle_center"]) > MIN_DIST_BOTTLE_LEFT_HAND):
-            bottle_in_hand = False
-
-        if (not bottle_in_hand) and detected and detected["found"]:
-            final_frames.append(frame)
-            if USE_SURE and not bool(detected["sure"]):
-                frames_detections.append((float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
-                                          float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
-                                          FRAME_DURATION))
-            else:
-                frames_detections.append((float(detected["bottle_center"][0]), 0, float(detected["bottle_center"][1]),
-                                          float(detected["cap_center"][0]), 0, float(detected["cap_center"][1]),
-                                          FRAME_DURATION))
-
-                x_bottle = detected["bottle_center"][0]
-                y_bottle = detected["bottle_center"][1]
-                x_cap = detected["cap_center"][0]
-
-                # finding verticality
-                if abs(x_bottle - x_cap) < MAX_DIFF_OF_VERTICAL_BOTTLE and y_bottle > 450:
-                    label = y_bottle
-                    # filtering out invalid frames
-                    frames_detections = postprocess_filter(frames_detections)
-                    if frames_detections == []:
-                        print("vid didn't pass")
-                        return False
-
-                    # classifying the label
-                    # frames_detections, label = find_label(frames_detections)
-
-                    # saving the results
-                    cv2_handler.save_short_vid_processed_data(frames_detections, label, long_vid_path, short_vid_number)
-                    cv2_handler.save_short_vid(final_frames, long_vid_path, short_vid_number)
-                    print("video saved\n\n\n")
-
-                    cv2.destroyAllWindows()
-                    return True
-        elif not bottle_in_hand:
-            final_frames.append(frame)
-            frames_detections.append((float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
-                                      float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
-                                      FRAME_DURATION))
-        else:
-            print("bottle in hand -> not recording")
-
-    # filtering out invalid frames
-    frames_detections = postprocess_filter(frames_detections)
-    if frames_detections == []:
-        print("vid didn't pass")
-        return False
-
-    # classifying the label
-    #frames_detections, label = find_label(frames_detections)
-
-    # saving the results
-    cv2_handler.save_short_vid_processed_data(frames_detections, label, long_vid_path, short_vid_number)
-    cv2_handler.save_short_vid(final_frames, long_vid_path, short_vid_number)
-    print("video saved\n\n\n")
-
-    cv2.destroyAllWindows()
-    return True
-
 def detect_from_long_vid(vid_path : Path, cap):
     # check if we need to continue from last frame detected:
     if LPH_API.check_if_video_stopped_while_running(vid_path.name):
@@ -181,14 +62,12 @@ def detect_from_long_vid(vid_path : Path, cap):
 
     frame_idx = -1
 
-    last_gap_idx = skip
-    last_frame_is_gap = True
-
     short_vid_recorder = []
-    prev_frame = None
+    short_vid_detected = []
 
-    vid_started = False
-    vid_ended = True
+    bottle_in_hand = False
+    in_between = True
+    miny = 3000
 
     while True:
         ret, frame = cap.read()
@@ -209,61 +88,82 @@ def detect_from_long_vid(vid_path : Path, cap):
         # we say that there is a bottle in the video if there is enough red
         # we start counting the gap if we don't find a bottle
 
-        # pre-calculating to save time
-        moved_enough = cv2_handler.moved_enough(frame, prev_frame)
-        bottle_in_frame = cv2_handler.is_bottle_in_frame(frame)
+        detected = detectionAPI.find_bottle(frame)
+        blue_mean = cv2_handler.get_mean_blue(frame)
+        detected_hand = cv2_handler.is_glove_in_frame(frame)
+        if (bottle_in_hand and detected and detected["found"] and detected_hand and
+                cv2_handler.dist(blue_mean, detected["bottle_center"]) > MIN_DIST_BOTTLE_LEFT_HAND):
+            short_vid_number += 1
+            bottle_in_hand = False
+            print(cv2_handler.dist(blue_mean, detected["bottle_center"]))
+
+
+            print("started recording")
+
+        if (not bottle_in_hand) and detected and detected["found"] and detected_hand:
+            short_vid_recorder.append(frame)
+            if USE_SURE and not bool(detected["sure"]):
+                short_vid_detected.append((float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
+                                          float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
+                                          FRAME_DURATION))
+            else:
+                short_vid_detected.append((float(detected["bottle_center"][0]), 0, float(detected["bottle_center"][1]),
+                                          float(detected["cap_center"][0]), 0, float(detected["cap_center"][1]),
+                                          FRAME_DURATION))
+        elif not bottle_in_hand:
+            short_vid_recorder.append(frame)
+            short_vid_detected.append((float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
+                                      float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
+                                      FRAME_DURATION))
+
+        if detected and detected["found"] and detected_hand:
+            x_bottle = detected["bottle_center"][0]
+            y_bottle = detected["bottle_center"][1]
+            x_cap = detected["cap_center"][0]
+
+            miny = min(miny, y_bottle)
+            print(abs(x_bottle - x_cap), y_bottle, len(short_vid_detected) * FRAME_DURATION > MIN_ATTEMPT_DURATION_SECONDS,len(short_vid_detected) > MIN_FRAMES_PER_ATTEMPT)
+            # finding verticality
+            if ((abs(x_bottle - x_cap) < MAX_DIFF_OF_VERTICAL_BOTTLE and y_bottle > 450) or y_bottle > 650) \
+                    and len(short_vid_detected) * FRAME_DURATION > MIN_ATTEMPT_DURATION_SECONDS\
+                    and len(short_vid_detected) > MIN_FRAMES_PER_ATTEMPT:
+                label = y_bottle
+                # filtering out invalid frames
+                short_vid_detected = postprocess_filter(short_vid_detected)
+                if miny > 450:
+                    print("didn't flipped")
+                elif y_bottle > 650:
+                    print("didn't go straight")
+                elif short_vid_detected == []:
+                    print("vid didn't pass")
+                else:
+                    # saving the results
+                    cv2_handler.save_short_vid_processed_data(short_vid_detected, label, vid_path, short_vid_number)
+                    cv2_handler.save_short_vid(short_vid_recorder, vid_path, short_vid_number)
+
+                short_vid_recorder = []
+                short_vid_detected = []
+                in_between = True
+                LPH_API.save_checkpoint(vid_path.name, frame_idx, short_vid_number)
+                miny = 3000
+
+        if (in_between and detected and detected["found"] and detected_hand and
+                cv2_handler.dist(blue_mean, detected["bottle_center"]) < MIN_DIST_BOTTLE_LEFT_HAND):
+            in_between = False
+            bottle_in_hand = True
 
         if frame_idx % 30 == 0:
-            print(f"frame No. {frame_idx}, last_frame_is_gap = {last_frame_is_gap}, last_gap_idx = {last_gap_idx}",
-                  bottle_in_frame, moved_enough)
+            print(f"frame No. {frame_idx}, miny = {miny}, bottle_in_hand = {bottle_in_hand}, in_between = {in_between}")
 
-        # detecting the start of the video
-        if vid_ended and moved_enough and bottle_in_frame:
-            print("started recording")
-            vid_started = True
-            vid_ended = False
-            last_gap_idx = frame_idx
-
-        # recording the frames if the video had started
-        if vid_started:
-            short_vid_recorder.append(frame)
-
-        if (last_frame_is_gap and (frame_idx - last_gap_idx) > GAP_TOL and vid_started):
-            # removing the gap
-            short_vid_recorder = short_vid_recorder[:-(frame_idx - last_gap_idx)]
-            print(f"starting to process video No. {short_vid_number} of length {len(short_vid_recorder)}")
-
-            detect_from_short_vid(vid_path, short_vid_recorder, short_vid_number)
-
-            # starting to process the short_video
-            short_vid_number += 1
-
-            # saving checkpoint
-            LPH_API.save_checkpoint(vid_path.name, frame_idx, short_vid_number)
-
-            last_gap_idx = frame_idx
-            vid_started = False
-            vid_ended = True
-
-        # if the video had ended, we don't save the frames
-        if (last_frame_is_gap and (frame_idx - last_gap_idx) > GAP_TOL) or vid_ended:
-            short_vid_recorder = []
-            vid_started = False
-            vid_ended = True
-            #print("cleared recording----------------------------------------------------------------------------")
-
-        if bottle_in_frame and moved_enough:
-            last_gap_idx = frame_idx
-            last_frame_is_gap = False
-        else:
-            last_frame_is_gap = True
-
-        #if frame_idx % 1 == 0:
-        #    cv2.imshow("a", cv2.resize(frame, (300, 300)))
-        #    cv2.waitKey(10)
-
-        # saving the last frame
-        prev_frame = frame
+        if frame_idx % 1 == 0:
+            if detected and detected["found"] and detected_hand:
+                cv2.circle(frame, center=(int(blue_mean[0]), int(blue_mean[1])), radius=50, color=(255, 0, 0), thickness=20)
+                cv2.circle(frame, center=(int(detected["bottle_center"][0]), int(detected["bottle_center"][1])), radius=50, color=(0, 0, 255), thickness=20)
+                frame = cv2.line(frame, (int(detected["bottle_center"][0]), int(detected["bottle_center"][1])),
+                                 (int(detected["cap_center"][0]), int(detected["cap_center"][1])),
+                                 (255, 0, 0), 3)
+            cv2.imshow("a", cv2.resize(frame, (300, 300)))
+            cv2.waitKey(10)
 
     cv2.destroyAllWindows()
 

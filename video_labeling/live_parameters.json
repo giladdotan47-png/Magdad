@@ -1,1 +1,1 @@
-{"processed_long_videos": [], "stopped_videos_names": ["2026-12-23 17-33-18.mov"], "videos_checkpoints": {"2026-12-23 17-33-18.mov": {"last_skip": 690, "last_short_vid_number": 5}}}
+{"processed_long_videos": ["2026-12-23 17-33-18.mov"], "stopped_videos_names": ["output.mp4"], "videos_checkpoints": {"output.mp4": {"last_skip": 2639, "last_short_vid_number": 7}}}
