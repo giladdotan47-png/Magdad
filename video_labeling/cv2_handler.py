@@ -123,10 +123,8 @@ def moved_enough(frame, prev_frame):
 
 def is_bottle_in_frame(frame):
     red_mask = mask_red(frame)
-    #blue_mask = mask_blue(frame)
 
     #cv2.imshow("red_mask", cv2.resize(red_mask, (300, 300)))
-    #cv2.imshow("blue_mask", cv2.resize(blue_mask, (300, 300)))
 
     # Count the non-zero (white) pixels in the mask
     red_pixel_count = cv2.countNonZero(red_mask)
@@ -147,13 +145,29 @@ def is_glove_in_frame(frame):
 
 def get_mean_blue(frame):
     mask = mask_blue(frame)
-    mean_blue = get_mean_mask(mask)
+    # mean_blue = get_mean_mask(mask)
 
     blue_mask = mask_blue(frame)
 
     # cv2.imshow("blue_mask", cv2.resize(blue_mask, (300, 300)))
 
-    return mean_blue
+    num_labels, labels, stats, centroids = cv2.connectedComponentsWithStats(mask)
+
+    # Label 0 is always the background, so check if any foreground blobs exist
+    if num_labels > 1:
+        # Find the index of the largest foreground blob (ignoring index 0)
+        largest_label = 1 + np.argmax(stats[1:, cv2.CC_STAT_AREA])
+
+        # Extract the (x, y) center coordinates
+        cx, cy = centroids[largest_label]
+        center = (int(round(cx)), int(round(cy)))
+        return center
+        print(f"Center (x, y): {center}")
+    else:
+        pass
+        #print("No blobs found in the mask.")
+
+    return (0, 0)
 
 def save_short_vid(frames, long_vid_path : Path, short_vid_number : int):
     # constructing the sub-filename

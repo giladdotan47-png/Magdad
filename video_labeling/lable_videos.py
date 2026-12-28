@@ -1,5 +1,4 @@
 import cv2
-
 from static_values import *
 import bottle_detection_api.bottle_detection as detectionAPI
 from live_parameters_handler import liveParametersHandler as LPH_API
@@ -43,7 +42,7 @@ def postprocess_filter(frames_detections : list):
 
     return frames_detections
 
-def detect_from_long_vid(vid_path : Path, cap):
+def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
     # check if we need to continue from last frame detected:
     if LPH_API.check_if_video_stopped_while_running(vid_path.name):
         state = LPH_API.load_long_vid_state(vid_path.name)
@@ -100,15 +99,21 @@ def detect_from_long_vid(vid_path : Path, cap):
 
             print("started recording")
 
-        if (not bottle_in_hand) and detected and detected["found"] and detected_hand:
+        if detected and detected["found"] and bottle_in_hand == False and in_between == False and cv2_handler.dist(blue_mean, detected["bottle_center"]) < MIN_DIST_BOTTLE_LEFT_HAND:
+            print("restrated recording - false start")
+            short_vid_recorder = []
+            short_vid_detected = []
+            bottle_in_hand = True
+
+        if (not bottle_in_hand) and not (not in_between) and detected and detected["found"]:
             short_vid_recorder.append(frame)
             if USE_SURE and not bool(detected["sure"]):
                 short_vid_detected.append((float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
                                           float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
                                           FRAME_DURATION))
             else:
-                short_vid_detected.append((float(detected["bottle_center"][0]), 0, float(detected["bottle_center"][1]),
-                                          float(detected["cap_center"][0]), 0, float(detected["cap_center"][1]),
+                short_vid_detected.append((float(detected["bottle_center"][0]) / float(vid_width), 0, float(detected["bottle_center"][1] / float(vid_height)),
+                                          float(detected["cap_center"][0]) / float(vid_width), 0, float(detected["cap_center"][1] / float(vid_height)),
                                           FRAME_DURATION))
         elif not bottle_in_hand:
             short_vid_recorder.append(frame)
@@ -116,24 +121,30 @@ def detect_from_long_vid(vid_path : Path, cap):
                                       float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
                                       FRAME_DURATION))
 
-        if detected and detected["found"] and detected_hand:
+        if detected and detected["found"] and (not bottle_in_hand) and (not in_between):
             x_bottle = detected["bottle_center"][0]
             y_bottle = detected["bottle_center"][1]
             x_cap = detected["cap_center"][0]
 
             miny = min(miny, y_bottle)
-            print(abs(x_bottle - x_cap), y_bottle, len(short_vid_detected) * FRAME_DURATION > MIN_ATTEMPT_DURATION_SECONDS,len(short_vid_detected) > MIN_FRAMES_PER_ATTEMPT)
+            #print(abs(x_bottle - x_cap), y_bottle, len(short_vid_detected) * FRAME_DURATION > MIN_ATTEMPT_DURATION_SECONDS,len(short_vid_detected) > MIN_FRAMES_PER_ATTEMPT, short_vid_detected)
             # finding verticality
-            if ((abs(x_bottle - x_cap) < MAX_DIFF_OF_VERTICAL_BOTTLE and y_bottle > 450) or y_bottle > 650) \
-                    and len(short_vid_detected) * FRAME_DURATION > MIN_ATTEMPT_DURATION_SECONDS\
-                    and len(short_vid_detected) > MIN_FRAMES_PER_ATTEMPT:
+            basic_needs = len(short_vid_detected) * FRAME_DURATION > MIN_ATTEMPT_DURATION_SECONDS\
+                    and len(short_vid_detected) > MIN_FRAMES_PER_ATTEMPT
+
+            successful_throw = (abs(x_bottle - x_cap) < MAX_DIFF_OF_VERTICAL_BOTTLE
+                                 and y_bottle > 450)
+            vid_too_long = len(short_vid_detected) > 120
+            if ((successful_throw or y_bottle > 650) and basic_needs) or vid_too_long:
                 label = y_bottle
                 # filtering out invalid frames
                 short_vid_detected = postprocess_filter(short_vid_detected)
-                if miny > 450:
-                    print("didn't flipped")
+                if vid_too_long:
+                    print("vid too long")
+                elif miny > 450:
+                    print("didn't go high enough - didn't flipped")
                 elif y_bottle > 650:
-                    print("didn't go straight")
+                    print("didn't go straight,", abs(x_bottle - x_cap))
                 elif short_vid_detected == []:
                     print("vid didn't pass")
                 else:
@@ -144,18 +155,23 @@ def detect_from_long_vid(vid_path : Path, cap):
                 short_vid_recorder = []
                 short_vid_detected = []
                 in_between = True
-                LPH_API.save_checkpoint(vid_path.name, frame_idx, short_vid_number)
                 miny = 3000
+
+        if in_between:
+            LPH_API.save_checkpoint(vid_path.name, frame_idx, short_vid_number)
+
+        if bottle_in_hand:
+            LPH_API.save_checkpoint(vid_path.name, frame_idx - 2, short_vid_number)
 
         if (in_between and detected and detected["found"] and detected_hand and
                 cv2_handler.dist(blue_mean, detected["bottle_center"]) < MIN_DIST_BOTTLE_LEFT_HAND):
             in_between = False
             bottle_in_hand = True
 
-        if frame_idx % 30 == 0:
+        if frame_idx % 50 == 0:
             print(f"frame No. {frame_idx}, miny = {miny}, bottle_in_hand = {bottle_in_hand}, in_between = {in_between}")
 
-        if frame_idx % 1 == 0:
+        if frame_idx % 1 == 1:
             if detected and detected["found"] and detected_hand:
                 cv2.circle(frame, center=(int(blue_mean[0]), int(blue_mean[1])), radius=50, color=(255, 0, 0), thickness=20)
                 cv2.circle(frame, center=(int(detected["bottle_center"][0]), int(detected["bottle_center"][1])), radius=50, color=(0, 0, 255), thickness=20)
@@ -192,7 +208,7 @@ def main():
         print(f"vid's frame size: {vid_width}x{vid_height}")
 
         # detecting the bottle from each vid's frame and saving it
-        detect_from_long_vid(video, cap)
+        detect_from_long_vid(video, cap, vid_width, vid_height)
 
         # marking that we finished processing this video
         LPH_API.add_processed_long_videos(video)

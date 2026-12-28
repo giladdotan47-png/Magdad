@@ -32,7 +32,6 @@ class LiveParametersHandler:
 
     def _update_file(self):
         data_json_format = json.dumps(self._jdata)
-        print(data_json_format, type(data_json_format))
         with open(LIVE_PARAMETERS_DIR, "w", encoding="utf-8") as file:
             file.write(data_json_format)
 
