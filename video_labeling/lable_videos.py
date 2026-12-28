@@ -96,6 +96,8 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
             bottle_in_hand = False
             print(cv2_handler.dist(blue_mean, detected["bottle_center"]))
 
+            short_vid_recorder = []
+            short_vid_detected = []
 
             print("started recording")
 
@@ -171,7 +173,7 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
         if frame_idx % 50 == 0:
             print(f"frame No. {frame_idx}, miny = {miny}, bottle_in_hand = {bottle_in_hand}, in_between = {in_between}")
 
-        if frame_idx % 10 == 0:
+        if frame_idx % 3 == -1:
             if detected and detected["found"] and detected_hand:
                 cv2.circle(frame, center=(int(blue_mean[0]), int(blue_mean[1])), radius=50, color=(255, 0, 0), thickness=20)
                 cv2.circle(frame, center=(int(detected["bottle_center"][0]), int(detected["bottle_center"][1])), radius=50, color=(0, 0, 255), thickness=20)

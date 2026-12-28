@@ -1,16 +1,23 @@
-import random
 from .constants import *
-import glob
 import operator
 import numpy as np
+import random
 
-def _splitSingleFile(training_data_path) -> None:
+"""
+each function returns as follows:
+the X values are in this order: [vid_idx, frame_idx, x_bottle, y_bottle, x_cap, y_cap]
+the labels values are in this order: [vid_idx, label] 
+"""
+
+def splitNewData() -> None:
     """
-    this file loads a single file of data, and splits it between the training/validation/test datasets
-    """
+        this file loads a single file of data, and splits it between the training/validation/test datasets
+        """
     # loading data
-    with open(training_data_path, "r") as file:
+    with open(NEW_DATA_FILENAME, "r") as file:
         newDataLines = file.readlines()
+
+    random.shuffle(newDataLines)
 
     n = len(newDataLines)
 
@@ -19,139 +26,97 @@ def _splitSingleFile(training_data_path) -> None:
     validationLines = int(VAL_SIZE * n)
 
     # adding the new training data
-    with open(TRAINING_DATA_FILENAME, "r+") as file:
+    with open(TRAIN_DATA_FILENAME, "r+") as file:
         oldTrainingData = file.readlines()
         oldTrainingData.extend(newDataLines[:trainingLines])
         file.writelines(oldTrainingData)
 
     # adding the new validation data
-    with open(VALIDATION_DATA_FILENAME, "r+") as file:
+    with open(VAL_DATA_FILENAME, "r+") as file:
         oldValData = file.readlines()
-        oldValData.extend(newDataLines[trainingLines:trainingLines+validationLines])
+        oldValData.extend(newDataLines[trainingLines:trainingLines + validationLines])
         file.writelines(oldValData)
 
     # adding the new test data
     with open(TEST_DATA_FILENAME, "r+") as file:
         oldTestData = file.readlines()
-        oldTestData.extend(newDataLines[trainingLines+validationLines:])
+        oldTestData.extend(newDataLines[trainingLines + validationLines:])
         file.writelines(oldTestData)
 
+def rindex(lst, value):
+    return len(lst) - operator.indexOf(reversed(lst), value) - 1
 
-def splitNewData() -> None:
-    # specifying the path to csv files
-    path = "newData"
+def loadDatasetToArrays(data_path):
+    with open(data_path, "r") as file:
+        dataLines = file.readlines()
 
-    # checking fo all the csv files in the path
-    print(f'opening {NEW_DATA_PATH + "/*.csv"}')
-    dataFiles = glob.glob(NEW_DATA_PATH + "/*.csv")
+    final_data_arr = np.zeros((1, DATA_INPUT_SIZE + 2)) # + vid_idx + frame_idx
+    final_labels_arr = np.zeros((1, LABELS_INPUT_SIZE + 1)) # + vid_idx
+    vid_idx = -1
+    for data in dataLines:
+        vid_idx += 1
+        data = data.split(",")
 
-    for dataFilename in dataFiles:
-        # reading content of each csv file and processing
-        _splitSingleFile(training_data_path=dataFilename)
+        # removing the name and the seperator "2"
+        try:
+            data = data[1:rindex(data, "2\n")]
+        except:
+            data = data[1:rindex(data, "2")]
 
-# creating pytorch's datasets
-class bottleDataset:
-    def __init__(self, data_path, dataInputSize, labelsInputSize):
-        self._filename = None
-        self._xdf = None
-        self._ydf = None
-        self._dataInputSize = None
-        self._labelsInputSize = None
-        self._xTensors = {}
-        self._yTensors = {}
-        self._name = ""
+        # separating the data from the labels
+        data, label = data[2:], data[1]
 
-        self._filename = data_path
+        # creating the array in the right shape
+        frame_idx = -1
+        for frameNum in range(int(len(data) / DATA_PER_FRAME)):
+            frame_idx += 1
 
-        self._dataInputSize = dataInputSize
-        self._labelsInputSize = labelsInputSize
+            frameArr = np.zeros((1, DATA_INPUT_SIZE))
+            frameArr[0][0] = vid_idx
+            frameArr[0][1] = frame_idx
 
-        # opening the data and the labels
-        print(f"loading from \"{data_path}\"")
-        self._loadDatasetToTensors(data_path)
+            # loading the data for each frame
+            frameDataIdx = 2
+            if LOAD_CAP_X:
+                frameArr[0][frameDataIdx] = float(data[frameNum * DATA_PER_FRAME + 0])
+                frameDataIdx += 1
+            if LOAD_CAP_Y:
+                frameArr[0][frameDataIdx] = float(data[frameNum * DATA_PER_FRAME + 1])
+                frameDataIdx += 1
+            if LOAD_CAP_Z:
+                frameArr[0][frameDataIdx] = float(data[frameNum * DATA_PER_FRAME + 2])
+                frameDataIdx += 1
+            if LOAD_BOTTLE_X:
+                frameArr[0][frameDataIdx] = float(data[frameNum * DATA_PER_FRAME + 3])
+                frameDataIdx += 1
+            if LOAD_BOTTLE_Y:
+                frameArr[0][frameDataIdx] = float(data[frameNum * DATA_PER_FRAME + 4])
+                frameDataIdx += 1
+            if LOAD_BOTTLE_Z:
+                frameArr[0][frameDataIdx] = float(data[frameNum * DATA_PER_FRAME + 5])
+                frameDataIdx += 1
+            if LOAD_DURATION:
+                frameArr[0][frameDataIdx] = float(data[frameNum * DATA_PER_FRAME + 6])
 
-        print(len(self._xTensors.keys()), len(self._yTensors.keys()))
+            # adding the frame
+            final_data_arr = np.concatenate((final_data_arr, frameArr), axis=0)
 
-    def rindex(self, lst, value):
-        return len(lst) - operator.indexOf(reversed(lst), value) - 1
+        # creating the labels array
+        labelArr = np.zeros((1, LABELS_INPUT_SIZE + 1))
+        labelArr[0][0] = vid_idx
+        for argIdx in range(LABELS_INPUT_SIZE):
+            labelArr[0][argIdx] = float(label[argIdx])
 
-    def _loadDatasetToTensors(self, data_path):
-        with open(data_path, "r") as file:
-            dataLines = file.readlines()
+        final_labels_arr = np.concatenate((final_labels_arr, labelArr), axis=0)
 
-        vid_idx = -1
-        for data in dataLines:
-            vid_idx += 1
-            data = data.split(",")
-
-            # removing the name and the seperator "2"
-            try:
-                data = data[1:self.rindex(data, "2\n")]
-            except:
-                data = data[1:self.rindex(data, "2")]
-
-
-            # separating the data from the labels
-            data, label = data[2:], data[1]
-
-            # creating the array in the right shape
-            vidArr = np.zeros((int(len(data) / DATA_PER_FRAME), 1, self._dataInputSize))
-            for frameNum in range(int(len(data) / DATA_PER_FRAME)):
-                # loading the data for each frame
-                frameDataIdx = 0
-                if LOAD_CAP_X:
-                    vidArr[frameNum][0][frameDataIdx] = float(data[frameNum * DATA_PER_FRAME + 0])
-                    frameDataIdx += 1
-                if LOAD_CAP_Y:
-                    vidArr[frameNum][0][frameDataIdx] = float(data[frameNum * DATA_PER_FRAME + 1])
-                    frameDataIdx += 1
-                if LOAD_CAP_Z:
-                    vidArr[frameNum][0][frameDataIdx] = float(data[frameNum * DATA_PER_FRAME + 2])
-                    frameDataIdx += 1
-                if LOAD_BOTTLE_X:
-                    vidArr[frameNum][0][frameDataIdx] = float(data[frameNum * DATA_PER_FRAME + 3])
-                    frameDataIdx += 1
-                if LOAD_BOTTLE_Y:
-                    vidArr[frameNum][0][frameDataIdx] = float(data[frameNum * DATA_PER_FRAME + 4])
-                    frameDataIdx += 1
-                if LOAD_BOTTLE_Z:
-                    vidArr[frameNum][0][frameDataIdx] = float(data[frameNum * DATA_PER_FRAME + 5])
-                    frameDataIdx += 1
-                if LOAD_DURATION:
-                    vidArr[frameNum][0][frameDataIdx] = float(data[frameNum * DATA_PER_FRAME + 6])
-
-            # creating the labels array
-            labelArr = np.zeros((1, self._labelsInputSize))
-            for argIdx in range(self._labelsInputSize):
-                labelArr[0][argIdx] = float(label[argIdx])
-
-
-    def __len__(self):
-        return len(self._xTensors.items())
-
-    def getRand(self):
-        idx = random.randint(0, len(self._xTensors) - 1)
-        return self.getVid(idx)
-
-
-    def getVid(self, idx):
-        return self._xTensors[idx], self._yTensors[idx]
-
-    def __getitem__(self, idx):
-        return self.getVid(idx)
+    return final_data_arr, final_labels_arr
 
 
 def loadTrain():
-    trainDataset = bottleDataset(data_path=TRAINING_DATA_FILENAME, dataInputSize=DATA_INPUT_SIZE, labelsInputSize=LABELS_INPUT_SIZE)
-    return trainDataset
+    return loadDatasetToArrays(TRAIN_DATA_FILENAME)
 
 def loadVal():
-    testDataset = bottleDataset(data_path=VAL_DATA_FILENAME, dataInputSize=DATA_INPUT_SIZE, labelsInputSize=LABELS_INPUT_SIZE)
-    return testDataset
+    return loadDatasetToArrays(VAL_DATA_FILENAME)
 
 def loadTest():
-    testDataset = bottleDataset(data_path=TEST_DATA_FILENAME, dataInputSize=DATA_INPUT_SIZE, labelsInputSize=LABELS_INPUT_SIZE)
-    return testDataset
-
-def loadSets():
-    return loadTrain(), loadVal(), loadTest()
+    return loadDatasetToArrays(TEST_DATA_FILENAME)

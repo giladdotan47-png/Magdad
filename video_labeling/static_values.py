@@ -22,7 +22,7 @@ MAX_FRAME_MISSES_PER_VID = 17        # the maximum number of frames we allow our
 MIN_ATTEMPT_DURATION_SECONDS = 0.3   # discard attempts shorter than this (0.25 s = 30 frames at 120 FPS)
 MIN_FRAMES_PER_ATTEMPT = 30          # the minimum number of frames we need in an attempt to train on
 MIN_DIST_BOTTLE_LEFT_HAND = 18000    # the minimum distance we consider the bottle outside the hand
-MAX_DIFF_OF_VERTICAL_BOTTLE = 6      # the maximum number of pixel displacement we still consider the bottle vertical
+MAX_DIFF_OF_VERTICAL_BOTTLE = 10      # the maximum number of pixel displacement we still consider the bottle vertical
 
 
 
@@ -53,8 +53,8 @@ upper_red1 = np.array([15, 255, 255])
 lower_red2 = np.array([150, 90, 20])
 upper_red2 = np.array([179, 255, 255])
 
-lower_blue = np.array([95, 100, 100])
-upper_blue = np.array([105, 355, 150])
+lower_blue = np.array([90, 100, 90])
+upper_blue = np.array([110, 255, 160])
 
 
 

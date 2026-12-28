@@ -40,7 +40,7 @@ class LiveParametersHandler:
 
     def add_processed_long_videos(self, processed_long_vid_name) -> bool:
         if not (str(processed_long_vid_name) in self._jdata["processed_long_videos"]):
-            self._jdata["processed_long_videos"].append(str(processed_long_vid_name))
+            self._jdata["processed_long_videos"].append(str(processed_long_vid_name.name))
 
         self._update_file()
         print(f"added '{processed_long_vid_name}' to 'processed_long_videos' successfully")

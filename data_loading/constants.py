@@ -18,9 +18,10 @@ LOAD_DURATION = True
 DATA_INPUT_SIZE = 4
 LABELS_INPUT_SIZE = 1
 
-TRAINING_DATA_FILENAME  = _base_dir / r"TrainData.csv"
-VAL_DATA_FILENAME       = _base_dir / r"ValData.csv"
-TEST_DATA_FILENAME      = _base_dir / r"TestData.csv"
+TRAIN_DATA_FILENAME  = _base_dir / r"TrainData.csv"
+VAL_DATA_FILENAME    = _base_dir / r"ValData.csv"
+TEST_DATA_FILENAME   = _base_dir / r"TestData.csv"
+NEW_DATA_FILENAME    = _base_dir / r"NewData.csv"
 
 # the amount of data we save per frame
 DATA_PER_FRAME = 7
