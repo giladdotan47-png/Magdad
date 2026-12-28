@@ -171,7 +171,7 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
         if frame_idx % 50 == 0:
             print(f"frame No. {frame_idx}, miny = {miny}, bottle_in_hand = {bottle_in_hand}, in_between = {in_between}")
 
-        if frame_idx % 1 == 1:
+        if frame_idx % 10 == 0:
             if detected and detected["found"] and detected_hand:
                 cv2.circle(frame, center=(int(blue_mean[0]), int(blue_mean[1])), radius=50, color=(255, 0, 0), thickness=20)
                 cv2.circle(frame, center=(int(detected["bottle_center"][0]), int(detected["bottle_center"][1])), radius=50, color=(0, 0, 255), thickness=20)
@@ -209,6 +209,7 @@ def main():
 
         # detecting the bottle from each vid's frame and saving it
         detect_from_long_vid(video, cap, vid_width, vid_height)
+        print(f"finished processing {video}")
 
         # marking that we finished processing this video
         LPH_API.add_processed_long_videos(video)

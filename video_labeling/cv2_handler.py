@@ -21,6 +21,7 @@ def get_dimensions(cap):
 def save_short_vid_processed_data(frames_detections : list, label : float, long_vid_path : Path, short_vid_number : int):
     # constructing the sub-filename
     filename = long_vid_path.name[:-4]
+    vid_name = filename + "-" + str(short_vid_number)
     filename = OUTPUT_CSV_DIR / (filename + "-" + str(short_vid_number) + ".csv")
 
     # (list)[frames (tuple) : (<bottle pos>, <cap pos>, <duration)]
@@ -28,7 +29,7 @@ def save_short_vid_processed_data(frames_detections : list, label : float, long_
     # opening a new file
     print(f"saving to: {filename}")
     with open(filename, "w") as file:
-        file.write(str(filename) + ",")
+        file.write(str(vid_name) + ",")
         file.write(str(label) + ",")
 
         for frame in frames_detections:
