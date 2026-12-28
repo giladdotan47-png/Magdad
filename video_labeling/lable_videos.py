@@ -42,7 +42,7 @@ def postprocess_filter(frames_detections : list):
 
     return frames_detections
 
-def detect_from_long_vid(vid_path : Path, cap):
+def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
     # check if we need to continue from last frame detected:
     if LPH_API.check_if_video_stopped_while_running(vid_path.name):
         state = LPH_API.load_long_vid_state(vid_path.name)
@@ -112,8 +112,8 @@ def detect_from_long_vid(vid_path : Path, cap):
                                           float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
                                           FRAME_DURATION))
             else:
-                short_vid_detected.append((float(detected["bottle_center"][0]), 0, float(detected["bottle_center"][1]),
-                                          float(detected["cap_center"][0]), 0, float(detected["cap_center"][1]),
+                short_vid_detected.append((float(detected["bottle_center"][0]) / float(vid_width), 0, float(detected["bottle_center"][1] / float(vid_height)),
+                                          float(detected["cap_center"][0]) / float(vid_width), 0, float(detected["cap_center"][1] / float(vid_height)),
                                           FRAME_DURATION))
         elif not bottle_in_hand:
             short_vid_recorder.append(frame)
@@ -208,7 +208,7 @@ def main():
         print(f"vid's frame size: {vid_width}x{vid_height}")
 
         # detecting the bottle from each vid's frame and saving it
-        detect_from_long_vid(video, cap)
+        detect_from_long_vid(video, cap, vid_width, vid_height)
 
         # marking that we finished processing this video
         LPH_API.add_processed_long_videos(video)
