@@ -39,13 +39,13 @@ if RUN_ON_COLAB:
     # this is where the program saves the live parameters it needs to return to work
     LIVE_PARAMETERS_DIR = r"C:\Users\TLP\Desktop\magdad\video_labeling\live_parameters.json"
 else:
-    LONG_VIDEOS_DIR   = Path(r"C:\Users\TLP\Desktop\magdad\video_labeling\long_videos_directory")
-    SHORT_VIDEOS_DIR  = Path(r"C:\Users\TLP\Desktop\magdad\video_labeling\short_videos_directory")
-    OUTPUT_CSV_DIR    = Path(r"C:\Users\TLP\Desktop\magdad\video_labeling\data_directories")
-    FINAL_CVS_DIR     = Path(r"C:\Users\TLP\Desktop\magdad\video_labeling\final_csv.csv")
+    LONG_VIDEOS_DIR   = Path(r"C:\Users\USER\Desktop\magdad\video_labeling\long_videos_directory")
+    SHORT_VIDEOS_DIR  = Path(r"C:\Users\USER\Desktop\magdad\video_labeling\short_videos_directory")
+    OUTPUT_CSV_DIR    = Path(r"C:\Users\USER\Desktop\magdad\video_labeling\data_directories")
+    FINAL_CVS_DIR     = Path(r"C:\Users\USER\Desktop\magdad\video_labeling\final_csv.csv")
 
     # this is where the program saves the live parameters it needs to return to work
-    LIVE_PARAMETERS_DIR = r"C:\Users\TLP\Desktop\magdad\video_labeling\live_parameters.json"
+    LIVE_PARAMETERS_DIR = r"C:\Users\USER\Desktop\magdad\video_labeling\live_parameters.json"
 
 # Define lower and upper red ranges in HSV
 lower_red1 = np.array([0, 160, 20])
