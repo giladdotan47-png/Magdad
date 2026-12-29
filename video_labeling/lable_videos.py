@@ -1,3 +1,4 @@
+import sys; from pathlib import Path; sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import cv2
 from static_values import *
 import bottle_detection_api.bottle_detection as detectionAPI
@@ -72,11 +73,16 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
 
         # skipping frames we already proccessed
         if frame_idx < skip:
+            if frame_idx % 1000 == 0:
+                print(frame_idx)
             continue
 
         # dividing videos by the gaps for detection
         # we say that there is a bottle in the video if there is enough red
         # we start counting the gap if we don't find a bottle
+
+        if frame_idx % 50 == 0:
+            print(f"frame No. {frame_idx}, miny = {miny}, bottle_in_hand = {bottle_in_hand}, in_between = {in_between}")
 
         detected = detectionAPI.find_bottle(frame)
         blue_mean = cv2_handler.get_mean_blue(frame)
@@ -156,9 +162,6 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
             in_between = False
             bottle_in_hand = True
 
-        if frame_idx % 50 == 0:
-            print(f"frame No. {frame_idx}, miny = {miny}, bottle_in_hand = {bottle_in_hand}, in_between = {in_between}")
-
         if SHOW_VID_DURING_PROCESSING and frame_idx % 10 == 0:
             if detected and detected["found"] and detected_hand:
                 cv2.circle(frame, center=(int(blue_mean[0]), int(blue_mean[1])), radius=50, color=(255, 0, 0), thickness=20)
@@ -196,9 +199,9 @@ def main():
         print(f"vid's frame size: {vid_width}x{vid_height}")
 
         # detecting the bottle from each vid's frame and saving it
-        try:
-            detect_from_long_vid(video, cap, vid_width, vid_height)
-        except: pass
+        #try:
+        detect_from_long_vid(video, cap, vid_width, vid_height)
+        #except: pass
         print(f"finished processing {video}")
 
         # marking that we finished processing this video

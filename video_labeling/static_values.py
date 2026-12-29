@@ -23,7 +23,7 @@ MAX_FRAME_MISSES_PER_VID = 400        # the maximum number of frames we allow ou
 MIN_ATTEMPT_DURATION_SECONDS = 0.3   # discard attempts shorter than this (0.25 s = 30 frames at 120 FPS)
 MIN_FRAMES_PER_ATTEMPT = 30          # the minimum number of frames we need in an attempt to train on
 MIN_DIST_BOTTLE_LEFT_HAND = 20000    # the minimum distance we consider the bottle outside the hand
-MAX_DIFF_OF_VERTICAL_BOTTLE = 10      # the maximum number of pixel displacement we still consider the bottle vertical
+MAX_DIFF_OF_VERTICAL_BOTTLE = 6      # the maximum number of pixel displacement we still consider the bottle vertical
 
 
 
@@ -40,13 +40,13 @@ if RUN_ON_COLAB:
     # this is where the program saves the live parameters it needs to return to work
     LIVE_PARAMETERS_DIR = r"C:\Users\TLP\Desktop\magdad\video_labeling\live_parameters.json"
 else:
-    LONG_VIDEOS_DIR   = Path(r"C:\Users\TLP\Desktop\magdad\video_labeling\long_videos_directory")
-    SHORT_VIDEOS_DIR  = Path(r"C:\Users\TLP\Desktop\magdad\video_labeling\short_videos_directory")
-    OUTPUT_CSV_DIR    = Path(r"C:\Users\TLP\Desktop\magdad\video_labeling\data_directories")
-    FINAL_CVS_DIR     = Path(r"C:\Users\TLP\Desktop\magdad\video_labeling\final_csv.csv")
+    LONG_VIDEOS_DIR   = Path(r"C:\Users\USER\Desktop\magdad\video_labeling\long_videos_directory")
+    SHORT_VIDEOS_DIR  = Path(r"C:\Users\USER\Desktop\magdad\video_labeling\short_videos_directory")
+    OUTPUT_CSV_DIR    = Path(r"C:\Users\USER\Desktop\magdad\video_labeling\data_directories")
+    FINAL_CVS_DIR     = Path(r"C:\Users\USER\Desktop\magdad\video_labeling\final_csv.csv")
 
     # this is where the program saves the live parameters it needs to return to work
-    LIVE_PARAMETERS_DIR = r"C:\Users\TLP\Desktop\magdad\video_labeling\live_parameters.json"
+    LIVE_PARAMETERS_DIR = r"C:\Users\USER\Desktop\magdad\video_labeling\live_parameters.json"
 
 # Define lower and upper red ranges in HSV
 lower_red1 = np.array([0, 160, 20])
