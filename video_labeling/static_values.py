@@ -17,7 +17,7 @@ warnings.warn(warning_str)
 FRAME_DURATION = 1 / FRAME_RATE
 
 
-SHOW_VID_DURING_PROCESSING = True    # whether to show the video processed during the processing
+SHOW_VID_DURING_PROCESSING = False   # whether to show the video processed during the processing
 GAP_TOL = 15                         # frames of missed detection tolerated inside one attempt
 END_MARKER = 2                       # line's break character
 MIN_POINTS_PER_BOTTLE = 150          # the minimum number of frames that need to be red to consider a bottle in the frame
@@ -26,7 +26,7 @@ MOVED_ENOUGH_THRESHOLD = 150         # the minimum distance of the bottle betwee
 MAX_FRAME_MISSES_PER_VID = 400       # the maximum number of frames we allow ourselves to miss
 MIN_ATTEMPT_DURATION_SECONDS = 0.3   # discard attempts shorter than this (0.25 s = 30 frames at 120 FPS)
 MIN_FRAMES_PER_ATTEMPT = 30          # the minimum number of frames we need in an attempt to train on
-MIN_DIST_BOTTLE_LEFT_HAND = 20000    # the minimum distance we consider the bottle outside the hand
+MIN_DIST_BOTTLE_LEFT_HAND = 19000    # the minimum distance we consider the bottle outside the hand
 MAX_DIFF_OF_VERTICAL_BOTTLE = 6      # the maximum number of pixel displacement we still consider the bottle vertical
 MAX_FRAMES_IN_QUEUE = 50             # the maximum amount of frames we will save in a queue to spare our memory
 

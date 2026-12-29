@@ -4,11 +4,6 @@ from static_values import *
 import bottle_detection_api.bottle_detection as detectionAPI
 from live_parameters_handler import liveParametersHandler as LPH_API
 import cv2_handler
-import threading
-
-frames_queue = {}
-queue_mutex = threading.Lock()
-finished_loading_frames = False
 
 def sgn(x):
     return (x > 0) - (x < 0)
@@ -45,36 +40,6 @@ def postprocess_filter(frames_detections : list):
 
     return frames_detections
 
-def frame_reader(cap):
-    frame_idx = -1
-    can_write = True
-    while True:
-        while True:
-            ret, frame = cap.read()
-            frame_idx += 1
-
-            if not ret:
-                cap.release()
-                queue_mutex.release()
-                finished_loading_frames = True
-                return True
-
-            while not can_write:
-                queue_mutex.acquire()
-
-                if len(frames_queue.keys()) < MAX_FRAMES_IN_QUEUE:
-                    can_write = True
-
-                queue_mutex.release()
-
-            queue_mutex.acquire()
-            frames_queue[frame_idx] = frame
-
-            if len(frames_queue.keys()) >= MAX_FRAMES_IN_QUEUE:
-                can_write = False
-
-            queue_mutex.release()
-
 def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
     # check if we need to continue from last frame detected:
     if LPH_API.check_if_video_stopped_while_running(vid_path.name):
@@ -101,44 +66,21 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
     in_between = True
     miny = 3000
 
-    finished_loading_frames = False
-
-    frames_thread = threading.Thread(
-        target=frame_reader,
-        args=(cap,)
-    )
-    frames_thread.start()
-
-    frame = None
     flips = 0
     current_sign = None
 
     while True:
-        if finished_loading_frames:
+        ret, frame = cap.read()
+
+        if not ret:
+            cap.release()
             return True
-
-        frame_loaded = False
-        #ret, frame = cap.read()
-
-        #if not ret:
-        #    cap.release()
-        #    return True
 
         frame_idx += 1
 
-        while not frame_loaded:
-            queue_mutex.acquire()
-
-            if frame_idx in frames_queue.keys():
-                frame = frames_queue[frame_idx]
-                frames_queue.pop(frame_idx, None)
-                frame_loaded = True
-
-            queue_mutex.release()
-
         # skipping frames we already proccessed
         if frame_idx < skip:
-            if frame_idx % 1000 == 0:
+            if frame_idx % 2500 == 0:
                 print(frame_idx)
             continue
 
@@ -150,7 +92,6 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
             print(f"frame No. {frame_idx}, miny = {miny}, bottle_in_hand = {bottle_in_hand}, in_between = {in_between}")
 
         detected = detectionAPI.find_bottle(frame)
-        print(detected)
         blue_mean = cv2_handler.get_mean_blue(frame)
         detected_hand = cv2_handler.is_glove_in_frame(frame)
 
@@ -191,28 +132,28 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
                 flips += 1
 
         if detected and detected["found"] and (not bottle_in_hand) and (not in_between):
-            x_bottle = detected["bottle_center"][0]
             y_bottle = detected["bottle_center"][1]
-            x_cap = detected["cap_center"][0]
-
             miny = min(miny, y_bottle)
+
             # finding verticality
             basic_needs = len(short_vid_detected) * FRAME_DURATION > MIN_ATTEMPT_DURATION_SECONDS \
                           and len(short_vid_detected) > MIN_FRAMES_PER_ATTEMPT
 
-            successful_throw = (flips == 2
-                                and y_bottle > 350)
+            successful_throw = flips == 2
             vid_too_long = len(short_vid_detected) > 120
             if ((successful_throw or y_bottle > 650) and basic_needs) or vid_too_long:
                 label = y_bottle
+
                 # filtering out invalid frames
                 short_vid_detected = postprocess_filter(short_vid_detected)
                 if vid_too_long:
                     print("vid too long")
-                elif miny > 350:
-                    print("didn't go high enough - didn't flipped")
+                elif flips < 2:
+                    print("didn't go high enough - didn't flipped twice")
+                elif flips > 2:
+                    print("flipped too many")
                 elif y_bottle > 650:
-                    print("didn't go straight,", abs(x_bottle - x_cap))
+                    print("went too far")
                 elif short_vid_detected == []:
                     print("vid didn't pass")
                 else:
@@ -236,7 +177,7 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
             in_between = False
             bottle_in_hand = True
 
-        if SHOW_VID_DURING_PROCESSING and frame_idx % 10 == 0:
+        if SHOW_VID_DURING_PROCESSING and frame_idx % 5 == 0:
             if detected and detected["found"] and detected_hand:
                 cv2.circle(frame, center=(int(blue_mean[0]), int(blue_mean[1])), radius=50, color=(255, 0, 0), thickness=20)
                 cv2.circle(frame, center=(int(detected["bottle_center"][0]), int(detected["bottle_center"][1])), radius=50, color=(0, 0, 255), thickness=20)
