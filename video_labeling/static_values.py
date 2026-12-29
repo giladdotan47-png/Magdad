@@ -2,6 +2,11 @@ from pathlib import Path
 import warnings
 import numpy as np
 
+_base_dir = Path(__file__).resolve().parent
+print("-"*200)
+print(f"base working directory = {_base_dir}")
+print("-"*200)
+
 RUN_ON_COLAB = False
 
 NOT_FOUND_SYMBOL = -1
@@ -19,11 +24,12 @@ END_MARKER = 2                       # line's break character
 MIN_POINTS_PER_BOTTLE = 150          # the minimum number of frames that need to be red to consider a bottle in the frame
 MIN_POINTS_PER_HAND = 400            # the minimum number of frames that need to be blue to consider a hand in the frame
 MOVED_ENOUGH_THRESHOLD = 150         # the minimum distance of the bottle between frames to count as moving enough
-MAX_FRAME_MISSES_PER_VID = 400        # the maximum number of frames we allow ourselves to miss
+MAX_FRAME_MISSES_PER_VID = 400       # the maximum number of frames we allow ourselves to miss
 MIN_ATTEMPT_DURATION_SECONDS = 0.3   # discard attempts shorter than this (0.25 s = 30 frames at 120 FPS)
 MIN_FRAMES_PER_ATTEMPT = 30          # the minimum number of frames we need in an attempt to train on
 MIN_DIST_BOTTLE_LEFT_HAND = 20000    # the minimum distance we consider the bottle outside the hand
 MAX_DIFF_OF_VERTICAL_BOTTLE = 6      # the maximum number of pixel displacement we still consider the bottle vertical
+MAX_FRAMES_IN_QUEUE = 1             # the maximum amount of frames we will save in a queue to spare our memory
 
 
 
@@ -40,13 +46,13 @@ if RUN_ON_COLAB:
     # this is where the program saves the live parameters it needs to return to work
     LIVE_PARAMETERS_DIR = r"C:\Users\TLP\Desktop\magdad\video_labeling\live_parameters.json"
 else:
-    LONG_VIDEOS_DIR   = Path(r"C:\Users\USER\Desktop\magdad\video_labeling\long_videos_directory")
-    SHORT_VIDEOS_DIR  = Path(r"C:\Users\USER\Desktop\magdad\video_labeling\short_videos_directory")
-    OUTPUT_CSV_DIR    = Path(r"C:\Users\USER\Desktop\magdad\video_labeling\data_directories")
-    FINAL_CVS_DIR     = Path(r"C:\Users\USER\Desktop\magdad\video_labeling\final_csv.csv")
+    LONG_VIDEOS_DIR   = _base_dir / r"long_videos_directory"
+    SHORT_VIDEOS_DIR  = _base_dir / r"short_videos_directory"
+    OUTPUT_CSV_DIR    = _base_dir / r"data_directories"
+    FINAL_CVS_DIR     = _base_dir / r"final_csv.csv"
 
     # this is where the program saves the live parameters it needs to return to work
-    LIVE_PARAMETERS_DIR = r"C:\Users\USER\Desktop\magdad\video_labeling\live_parameters.json"
+    LIVE_PARAMETERS_DIR = _base_dir / r"live_parameters.json"
 
 # Define lower and upper red ranges in HSV
 lower_red1 = np.array([0, 160, 20])

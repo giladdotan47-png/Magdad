@@ -16,7 +16,7 @@ if running_on_mac:
 else:
     model = YOLO(folder + '/model_windows.pt')
 
-model.to('cuda')
+# model.to('cuda')
 
 
 # main function, used function are below
@@ -76,7 +76,7 @@ def find_mask(image):
     this function finds the outline of the bottle
     this function returns a list of tuples, each tuple is the coords of an outline point
     """
-    results = model(image, retina_masks=True, verbose=False, )
+    results = model(image, retina_masks=True, verbose=False)
     result = results[0]
 
     number_of_bottles = len(result.boxes)

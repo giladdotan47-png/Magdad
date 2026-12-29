@@ -1,9 +1,13 @@
-import sys; from pathlib import Path; sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+# import sys; from pathlib import Path; sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import cv2
 from static_values import *
 import bottle_detection_api.bottle_detection as detectionAPI
 from live_parameters_handler import liveParametersHandler as LPH_API
 import cv2_handler
+import threading
+
+frames_queue = {}
+queue_mutex = threading.Lock()
 
 def get_long_videos_names() -> list:
     return sorted(
@@ -37,6 +41,36 @@ def postprocess_filter(frames_detections : list):
 
     return frames_detections
 
+def frame_reader(cap):
+    frame_idx = -1
+    can_write = True
+    while True:
+        while True:
+            ret, frame = cap.read()
+            frame_idx += 1
+
+            if not ret:
+                cap.release()
+                queue_mutex.release()
+                return True
+
+            while not can_write:
+                queue_mutex.acquire()
+
+                if len(frames_queue.keys()) <= MAX_FRAMES_IN_QUEUE:
+                    can_write = True
+
+                queue_mutex.release()
+
+            queue_mutex.acquire()
+            frames_queue[frame_idx] = frame
+            print(f"added frame No. {frame_idx}")
+
+            if len(frames_queue.keys()) > MAX_FRAMES_IN_QUEUE:
+                can_write = False
+
+            queue_mutex.release()
+
 def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
     # check if we need to continue from last frame detected:
     if LPH_API.check_if_video_stopped_while_running(vid_path.name):
@@ -63,13 +97,37 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
     in_between = True
     miny = 3000
 
-    while True:
-        ret, frame = cap.read()
+    frames_thread = threading.Thread(
+        target=frame_reader,
+        args=(cap,)
+    )
+    frames_thread.start()
 
-        if not ret:
-            cap.release()
+
+    while True:
+        frame_loaded = False
+        #ret, frame = cap.read()
+
+        #if not ret:
+        #    cap.release()
+        #    return True
 
         frame_idx += 1
+
+        while not frame_loaded:
+            queue_mutex.acquire()
+
+            if frame_idx in frames_queue.keys():
+                print(frames_queue.keys())
+                frame = frames_queue[frame_idx]
+                frames_queue.pop(frame_idx, None)
+                frame_loaded = True
+                print(f"loaded frame No. {frame_idx}")
+                print(frames_queue.keys())
+
+            else: print(f"stuck loading frame No. {frame_idx}")
+
+            queue_mutex.release()
 
         # skipping frames we already proccessed
         if frame_idx < skip:
@@ -81,17 +139,17 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
         # we say that there is a bottle in the video if there is enough red
         # we start counting the gap if we don't find a bottle
 
-        if frame_idx % 50 == 0:
+        if frame_idx % 1 == 0:
             print(f"frame No. {frame_idx}, miny = {miny}, bottle_in_hand = {bottle_in_hand}, in_between = {in_between}")
 
         detected = detectionAPI.find_bottle(frame)
         blue_mean = cv2_handler.get_mean_blue(frame)
         detected_hand = cv2_handler.is_glove_in_frame(frame)
+
         if (bottle_in_hand and detected and detected["found"] and detected_hand and
                 cv2_handler.dist(blue_mean, detected["bottle_center"]) > MIN_DIST_BOTTLE_LEFT_HAND):
             short_vid_number += 1
             bottle_in_hand = False
-            print(cv2_handler.dist(blue_mean, detected["bottle_center"]))
 
             short_vid_recorder = []
             short_vid_detected = []
@@ -107,13 +165,13 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
         if (not bottle_in_hand) and (not in_between) and detected and detected["found"]:
             short_vid_recorder.append(frame)
             short_vid_detected.append((float(detected["bottle_center"][0]) / float(vid_width), 0, float(detected["bottle_center"][1] / float(vid_height)),
-                                      float(detected["cap_center"][0]) / float(vid_width), 0, float(detected["cap_center"][1] / float(vid_height)),
-                                      FRAME_DURATION))
+                                       float(detected["cap_center"][0]) / float(vid_width), 0, float(detected["cap_center"][1] / float(vid_height)),
+                                       FRAME_DURATION))
         elif (not bottle_in_hand) and (not in_between):
             short_vid_recorder.append(frame)
             short_vid_detected.append((float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
-                                      float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
-                                      FRAME_DURATION))
+                                       float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
+                                       FRAME_DURATION))
 
         if detected and detected["found"] and (not bottle_in_hand) and (not in_between):
             x_bottle = detected["bottle_center"][0]
@@ -121,13 +179,12 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
             x_cap = detected["cap_center"][0]
 
             miny = min(miny, y_bottle)
-            #print(abs(x_bottle - x_cap), y_bottle, len(short_vid_detected) * FRAME_DURATION > MIN_ATTEMPT_DURATION_SECONDS,len(short_vid_detected) > MIN_FRAMES_PER_ATTEMPT, short_vid_detected)
             # finding verticality
-            basic_needs = len(short_vid_detected) * FRAME_DURATION > MIN_ATTEMPT_DURATION_SECONDS\
-                    and len(short_vid_detected) > MIN_FRAMES_PER_ATTEMPT
+            basic_needs = len(short_vid_detected) * FRAME_DURATION > MIN_ATTEMPT_DURATION_SECONDS \
+                          and len(short_vid_detected) > MIN_FRAMES_PER_ATTEMPT
 
             successful_throw = (abs(x_bottle - x_cap) < MAX_DIFF_OF_VERTICAL_BOTTLE
-                                 and y_bottle > 350)
+                                and y_bottle > 350)
             vid_too_long = len(short_vid_detected) > 120
             if ((successful_throw or y_bottle > 650) and basic_needs) or vid_too_long:
                 label = y_bottle
@@ -173,6 +230,7 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
             cv2.waitKey(1)
 
     cv2.destroyAllWindows()
+    frames_thread.join()
 
 def main():
     videos = get_long_videos_names()
