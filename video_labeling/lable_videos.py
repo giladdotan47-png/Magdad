@@ -8,6 +8,7 @@ import threading
 
 frames_queue = {}
 queue_mutex = threading.Lock()
+finished_loading_frames = False
 
 def get_long_videos_names() -> list:
     return sorted(
@@ -52,21 +53,21 @@ def frame_reader(cap):
             if not ret:
                 cap.release()
                 queue_mutex.release()
+                finished_loading_frames = True
                 return True
 
             while not can_write:
                 queue_mutex.acquire()
 
-                if len(frames_queue.keys()) <= MAX_FRAMES_IN_QUEUE:
+                if len(frames_queue.keys()) < MAX_FRAMES_IN_QUEUE:
                     can_write = True
 
                 queue_mutex.release()
 
             queue_mutex.acquire()
             frames_queue[frame_idx] = frame
-            print(f"added frame No. {frame_idx}")
 
-            if len(frames_queue.keys()) > MAX_FRAMES_IN_QUEUE:
+            if len(frames_queue.keys()) >= MAX_FRAMES_IN_QUEUE:
                 can_write = False
 
             queue_mutex.release()
@@ -97,14 +98,20 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
     in_between = True
     miny = 3000
 
+    finished_loading_frames = False
+
     frames_thread = threading.Thread(
         target=frame_reader,
         args=(cap,)
     )
     frames_thread.start()
 
+    frame = None
 
     while True:
+        if finished_loading_frames:
+            return True
+
         frame_loaded = False
         #ret, frame = cap.read()
 
@@ -118,14 +125,9 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
             queue_mutex.acquire()
 
             if frame_idx in frames_queue.keys():
-                print(frames_queue.keys())
                 frame = frames_queue[frame_idx]
                 frames_queue.pop(frame_idx, None)
                 frame_loaded = True
-                print(f"loaded frame No. {frame_idx}")
-                print(frames_queue.keys())
-
-            else: print(f"stuck loading frame No. {frame_idx}")
 
             queue_mutex.release()
 
@@ -139,10 +141,11 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
         # we say that there is a bottle in the video if there is enough red
         # we start counting the gap if we don't find a bottle
 
-        if frame_idx % 1 == 0:
+        if frame_idx % 50 == 0:
             print(f"frame No. {frame_idx}, miny = {miny}, bottle_in_hand = {bottle_in_hand}, in_between = {in_between}")
 
         detected = detectionAPI.find_bottle(frame)
+        print(detected)
         blue_mean = cv2_handler.get_mean_blue(frame)
         detected_hand = cv2_handler.is_glove_in_frame(frame)
 

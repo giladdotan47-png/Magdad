@@ -29,7 +29,7 @@ MIN_ATTEMPT_DURATION_SECONDS = 0.3   # discard attempts shorter than this (0.25 
 MIN_FRAMES_PER_ATTEMPT = 30          # the minimum number of frames we need in an attempt to train on
 MIN_DIST_BOTTLE_LEFT_HAND = 20000    # the minimum distance we consider the bottle outside the hand
 MAX_DIFF_OF_VERTICAL_BOTTLE = 6      # the maximum number of pixel displacement we still consider the bottle vertical
-MAX_FRAMES_IN_QUEUE = 1             # the maximum amount of frames we will save in a queue to spare our memory
+MAX_FRAMES_IN_QUEUE = 50             # the maximum amount of frames we will save in a queue to spare our memory
 
 
 

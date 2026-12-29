@@ -4,7 +4,6 @@ import math
 import os, sys
 import cv2
 from ultralytics import YOLO
-
 # system adjustments
 this_file = os.path.abspath(__file__)
 folder = os.path.dirname(this_file)
@@ -16,7 +15,7 @@ if running_on_mac:
 else:
     model = YOLO(folder + '/model_windows.pt')
 
-# model.to('cuda')
+#model.to('cuda')
 
 
 # main function, used function are below
