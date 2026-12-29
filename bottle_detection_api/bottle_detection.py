@@ -15,7 +15,10 @@ if running_on_mac:
 else:
     model = YOLO(folder + '/model_windows.pt')
 
-#model.to('cuda')
+try:
+    model.to('cuda')
+except:
+    print("no cude :(")
 
 
 # main function, used function are below

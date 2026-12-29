@@ -10,6 +10,9 @@ frames_queue = {}
 queue_mutex = threading.Lock()
 finished_loading_frames = False
 
+def sgn(x):
+    return (x > 0) - (x < 0)
+
 def get_long_videos_names() -> list:
     return sorted(
         p for p in LONG_VIDEOS_DIR.iterdir()
@@ -107,6 +110,8 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
     frames_thread.start()
 
     frame = None
+    flips = 0
+    current_sign = None
 
     while True:
         if finished_loading_frames:
@@ -159,6 +164,8 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
 
             print("started recording")
 
+            current_sign = sgn(detected["bottle_center"][0] - detected["cap_center"][0])
+
         if detected and detected["found"] and bottle_in_hand == False and in_between == False and cv2_handler.dist(blue_mean, detected["bottle_center"]) < MIN_DIST_BOTTLE_LEFT_HAND:
             print("restarted recording - false start")
             short_vid_recorder = []
@@ -170,11 +177,18 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
             short_vid_detected.append((float(detected["bottle_center"][0]) / float(vid_width), 0, float(detected["bottle_center"][1] / float(vid_height)),
                                        float(detected["cap_center"][0]) / float(vid_width), 0, float(detected["cap_center"][1] / float(vid_height)),
                                        FRAME_DURATION))
+            if current_sign != sgn(detected["bottle_center"][0] - detected["cap_center"][0]):
+                current_sign = sgn(detected["bottle_center"][0] - detected["cap_center"][0])
+                flips += 1
         elif (not bottle_in_hand) and (not in_between):
             short_vid_recorder.append(frame)
             short_vid_detected.append((float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
                                        float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
                                        FRAME_DURATION))
+
+            if current_sign != sgn(detected["bottle_center"][0] - detected["cap_center"][0]):
+                current_sign = sgn(detected["bottle_center"][0] - detected["cap_center"][0])
+                flips += 1
 
         if detected and detected["found"] and (not bottle_in_hand) and (not in_between):
             x_bottle = detected["bottle_center"][0]
@@ -186,7 +200,7 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
             basic_needs = len(short_vid_detected) * FRAME_DURATION > MIN_ATTEMPT_DURATION_SECONDS \
                           and len(short_vid_detected) > MIN_FRAMES_PER_ATTEMPT
 
-            successful_throw = (abs(x_bottle - x_cap) < MAX_DIFF_OF_VERTICAL_BOTTLE
+            successful_throw = (flips == 2
                                 and y_bottle > 350)
             vid_too_long = len(short_vid_detected) > 120
             if ((successful_throw or y_bottle > 650) and basic_needs) or vid_too_long:

@@ -17,8 +17,7 @@ warnings.warn(warning_str)
 FRAME_DURATION = 1 / FRAME_RATE
 
 
-SHOW_VID_DURING_PROCESSING = False   # whether to show the video processed during the processing
-USE_SURE = False                     # also require result["sure"] to be truthy for a frame to count as "visible"
+SHOW_VID_DURING_PROCESSING = True    # whether to show the video processed during the processing
 GAP_TOL = 15                         # frames of missed detection tolerated inside one attempt
 END_MARKER = 2                       # line's break character
 MIN_POINTS_PER_BOTTLE = 150          # the minimum number of frames that need to be red to consider a bottle in the frame
@@ -32,19 +31,15 @@ MAX_DIFF_OF_VERTICAL_BOTTLE = 6      # the maximum number of pixel displacement 
 MAX_FRAMES_IN_QUEUE = 50             # the maximum amount of frames we will save in a queue to spare our memory
 
 
-
-
 if RUN_ON_COLAB:
     # ---------------- paths (Google Colab) ----------------
-    raise NotImplementedError("Need to choose directories when working with colab")
-    LONG_VIDEOS_DIR   = Path("/content/drive/MyDrive/Magdad/long_vids_GoPro")
-    SHORT_VIDEOS_DIR  = Path(r"C:\Users\TLP\Desktop\magdad\video_labeling\short_videos_directory")
-    OUTPUT_CSV_DIR    = Path("/content/drive/MyDrive/Magdad/GoPro_Labled_Data.csv")
-    FINAL_CVS_DIR = Path(r"C:\Users\TLP\Desktop\magdad\video_labeling")
+    LONG_VIDEOS_DIR = Path(r"/content/drive/MyDrive/Magdad/long_vids")
+    SHORT_VIDEOS_DIR = Path(r"/content/drive/MyDrive/Magdad/short_vids")
+    OUTPUT_CSV_DIR = Path(r"/content/drive/MyDrive/Magdad/data_dir")
+    FINAL_CVS_DIR = Path(r"/content/drive/MyDrive/Magdad/finalCsv.csv")
 
-    raise NotImplementedError("Need to choose directories when working with colab")
     # this is where the program saves the live parameters it needs to return to work
-    LIVE_PARAMETERS_DIR = r"C:\Users\TLP\Desktop\magdad\video_labeling\live_parameters.json"
+    LIVE_PARAMETERS_DIR = Path(r"/content/drive/MyDrive/Magdad/live_parameters.json")
 else:
     LONG_VIDEOS_DIR   = _base_dir / r"long_videos_directory"
     SHORT_VIDEOS_DIR  = _base_dir / r"short_videos_directory"
@@ -62,20 +57,3 @@ upper_red2 = np.array([179, 255, 255])
 
 lower_blue = np.array([90, 100, 90])
 upper_blue = np.array([110, 255, 160])
-
-
-
-
-
-
-
-
-
-
-
-
-MOVE_WINDOW = 5          # compare the bottle position to N frames ago
-MOVE_PX = 8              # displacement (pixels) over MOVE_WINDOW frames that counts as "moving"
-MIN_MOVING_FRAMES = 10   # an attempt needs at least this many moving frames
-PAD_START = 5            # extra frames kept before the first movement
-PAD_END = 10             # extra frames kept after the last movement
