@@ -41,7 +41,6 @@ def save_short_vid_processed_data(frames_detections : list, label : float, long_
     csv_combiner.wait_list.append(filename)
     csv_combiner.update_list()
 
-
 def mask_blue(frame):
     lab = cv2.cvtColor(frame, cv2.COLOR_BGR2LAB)
     l, a, b = cv2.split(lab)

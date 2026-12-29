@@ -2,11 +2,6 @@ from pathlib import Path
 import warnings
 import numpy as np
 
-_base_dir = Path(__file__).resolve().parent
-print("-"*200)
-print(f"base working directory = {_base_dir}")
-print("-"*200)
-
 RUN_ON_COLAB = False
 
 NOT_FOUND_SYMBOL = -1
@@ -41,10 +36,18 @@ if RUN_ON_COLAB:
     # this is where the program saves the live parameters it needs to return to work
     LIVE_PARAMETERS_DIR = Path(r"/content/drive/MyDrive/Magdad/live_parameters.json")
 else:
-    LONG_VIDEOS_DIR   = _base_dir / r"long_videos_directory"
-    SHORT_VIDEOS_DIR  = _base_dir / r"short_videos_directory"
-    OUTPUT_CSV_DIR    = _base_dir / r"data_directories"
-    FINAL_CVS_DIR     = _base_dir / r"final_csv.csv"
+    _base_dir = Path(__file__).resolve().parent
+    print("-" * 200)
+    print(f"base working directory = {_base_dir}")
+    print("-" * 200)
+
+    LONG_VIDEOS_DIR = _base_dir / r"long_videos_directory"
+    SHORT_VIDEOS_DIR = _base_dir / r"short_videos_directory"
+    OUTPUT_CSV_DIR = _base_dir / r"data_directories"
+    FINAL_CVS_DIR = _base_dir / r"final_csv.csv"
+
+    # this is where the program saves the live parameters it needs to return to work
+    LIVE_PARAMETERS_DIR = _base_dir / r"live_parameters.json"
 
     # this is where the program saves the live parameters it needs to return to work
     LIVE_PARAMETERS_DIR = _base_dir / r"live_parameters.json"

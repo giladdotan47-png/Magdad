@@ -81,7 +81,7 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
         # skipping frames we already proccessed
         if frame_idx < skip:
             if frame_idx % 2500 == 0:
-                print(frame_idx)
+                print(f"already skipped {frame_idx} frames")
             continue
 
         # dividing videos by the gaps for detection
@@ -127,7 +127,7 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
                                        float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
                                        FRAME_DURATION))
 
-            if current_sign != sgn(detected["bottle_center"][0] - detected["cap_center"][0]):
+            if detected and detected["found"] and current_sign != sgn(detected["bottle_center"][0] - detected["cap_center"][0]):
                 current_sign = sgn(detected["bottle_center"][0] - detected["cap_center"][0])
                 flips += 1
 
@@ -188,7 +188,6 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
             cv2.waitKey(1)
 
     cv2.destroyAllWindows()
-    frames_thread.join()
 
 def main():
     videos = get_long_videos_names()
@@ -215,9 +214,7 @@ def main():
         print(f"vid's frame size: {vid_width}x{vid_height}")
 
         # detecting the bottle from each vid's frame and saving it
-        #try:
         detect_from_long_vid(video, cap, vid_width, vid_height)
-        #except: pass
         print(f"finished processing {video}")
 
         # marking that we finished processing this video
