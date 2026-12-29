@@ -41,29 +41,6 @@ def save_short_vid_processed_data(frames_detections : list, label : float, long_
     csv_combiner.wait_list.append(filename)
     csv_combiner.update_list()
 
-def mask_red(frame):
-    if False:
-        lab = cv2.cvtColor(frame, cv2.COLOR_BGR2LAB)
-        l, a, b = cv2.split(lab)
-
-        # Normalize only the L-channel to [0, 255]
-        l_norm = cv2.normalize(l, None, alpha=0, beta=255, norm_type=cv2.NORM_MINMAX)
-
-        # Merge channels back and convert to BGR
-        merged = cv2.merge((l_norm, a, b))
-        img = cv2.cvtColor(merged, cv2.COLOR_LAB2BGR)
-
-        cv2.imshow("brightness normalized", cv2.resize(img, (300, 300)))
-
-    # Convert BGR to HSV
-    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
-
-    # Create masks and combine them
-    mask1 = cv2.inRange(hsv, lower_red1, upper_red1)
-    mask2 = cv2.inRange(hsv, lower_red2, upper_red2)
-    mask = cv2.bitwise_or(mask1, mask2)
-
-    return cv2.medianBlur(mask, 7)
 
 def mask_blue(frame):
     lab = cv2.cvtColor(frame, cv2.COLOR_BGR2LAB)
@@ -99,45 +76,6 @@ def get_mean_mask(mask):
 def dist(point0, point1):
     return (point0[0] - point1[0]) ** 2 + (point0[1] - point1[1]) ** 2
 
-def moved_enough(frame, prev_frame):
-    global last_mean_mask
-    red_mask = mask_red(frame)
-    prev_red_mask = mask_red(prev_frame)
-
-    mask_blue(frame)
-
-    red_mean = get_mean_mask(red_mask)
-    prev_red_mean = get_mean_mask(prev_red_mask)
-
-    if red_mean == (-1, -1):
-        red_mean = last_mean_mask
-    if prev_red_mean == (-1, -1):
-        prev_red_mean = last_mean_mask
-
-    last_mean_mask = red_mean
-
-    #if dist(red_mean, prev_red_mean) > MOVED_ENOUGH_THRESHOLD:
-    #    print(dist(red_mean, prev_red_mean))
-
-    return dist(red_mean, prev_red_mean) > MOVED_ENOUGH_THRESHOLD
-
-
-def is_bottle_in_frame(frame):
-    red_mask = mask_red(frame)
-
-    #cv2.imshow("red_mask", cv2.resize(red_mask, (300, 300)))
-
-    # Count the non-zero (white) pixels in the mask
-    red_pixel_count = cv2.countNonZero(red_mask)
-
-    #if red_pixel_count > MIN_POINTS_PER_BOTTLE:
-    #    print(f"red pixel count: {red_pixel_count}")
-
-    return red_pixel_count > MIN_POINTS_PER_BOTTLE
-
-    #r = detectionAPI.find_bottle(frame)
-    #return r["found"]
-
 def is_glove_in_frame(frame):
     mask = mask_blue(frame)
     blue_pixel_count = cv2.countNonZero(mask)
@@ -146,10 +84,9 @@ def is_glove_in_frame(frame):
 
 def get_mean_blue(frame):
     mask = mask_blue(frame)
-    # mean_blue = get_mean_mask(mask)
+    return get_mean_mask(mask)
 
-    blue_mask = mask_blue(frame)
-
+    # blue_mask = mask_blue(frame)
     # cv2.imshow("blue_mask", cv2.resize(blue_mask, (300, 300)))
 
     num_labels, labels, stats, centroids = cv2.connectedComponentsWithStats(mask)

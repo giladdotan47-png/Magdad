@@ -10,12 +10,6 @@ def get_long_videos_names() -> list:
         if p.is_file() and p.suffix.lower() in {".mp4", ".mov", ".avi", ".mkv"}
     )
 
-def remove_not_sures_frames(bottle_positions, cap_positions, model_sures):
-    """
-    this function removes all the frames where the detection is not 100% accurate and replace with -1
-    """
-    raise NotImplementedError
-
 def preprocess_filter(frames : list):
     # filter out videos which are too short
     if len(frames) * FRAME_DURATION < MIN_ATTEMPT_DURATION_SECONDS:
@@ -76,9 +70,6 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
 
         frame_idx += 1
 
-        if frame_idx == 0:
-            prev_frame = frame
-
         # skipping frames we already proccessed
         if frame_idx < skip:
             continue
@@ -102,22 +93,17 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
             print("started recording")
 
         if detected and detected["found"] and bottle_in_hand == False and in_between == False and cv2_handler.dist(blue_mean, detected["bottle_center"]) < MIN_DIST_BOTTLE_LEFT_HAND:
-            print("restrated recording - false start")
+            print("restarted recording - false start")
             short_vid_recorder = []
             short_vid_detected = []
             bottle_in_hand = True
 
-        if (not bottle_in_hand) and not (not in_between) and detected and detected["found"]:
+        if (not bottle_in_hand) and (not in_between) and detected and detected["found"]:
             short_vid_recorder.append(frame)
-            if USE_SURE and not bool(detected["sure"]):
-                short_vid_detected.append((float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
-                                          float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
-                                          FRAME_DURATION))
-            else:
-                short_vid_detected.append((float(detected["bottle_center"][0]) / float(vid_width), 0, float(detected["bottle_center"][1] / float(vid_height)),
-                                          float(detected["cap_center"][0]) / float(vid_width), 0, float(detected["cap_center"][1] / float(vid_height)),
-                                          FRAME_DURATION))
-        elif not bottle_in_hand:
+            short_vid_detected.append((float(detected["bottle_center"][0]) / float(vid_width), 0, float(detected["bottle_center"][1] / float(vid_height)),
+                                      float(detected["cap_center"][0]) / float(vid_width), 0, float(detected["cap_center"][1] / float(vid_height)),
+                                      FRAME_DURATION))
+        elif (not bottle_in_hand) and (not in_between):
             short_vid_recorder.append(frame)
             short_vid_detected.append((float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
                                       float(NOT_FOUND_SYMBOL), 0, float(NOT_FOUND_SYMBOL),
@@ -135,7 +121,7 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
                     and len(short_vid_detected) > MIN_FRAMES_PER_ATTEMPT
 
             successful_throw = (abs(x_bottle - x_cap) < MAX_DIFF_OF_VERTICAL_BOTTLE
-                                 and y_bottle > 450)
+                                 and y_bottle > 350)
             vid_too_long = len(short_vid_detected) > 120
             if ((successful_throw or y_bottle > 650) and basic_needs) or vid_too_long:
                 label = y_bottle
@@ -143,7 +129,7 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
                 short_vid_detected = postprocess_filter(short_vid_detected)
                 if vid_too_long:
                     print("vid too long")
-                elif miny > 450:
+                elif miny > 350:
                     print("didn't go high enough - didn't flipped")
                 elif y_bottle > 650:
                     print("didn't go straight,", abs(x_bottle - x_cap))
@@ -173,7 +159,7 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
         if frame_idx % 50 == 0:
             print(f"frame No. {frame_idx}, miny = {miny}, bottle_in_hand = {bottle_in_hand}, in_between = {in_between}")
 
-        if frame_idx % 3 == -1:
+        if SHOW_VID_DURING_PROCESSING and frame_idx % 10 == 0:
             if detected and detected["found"] and detected_hand:
                 cv2.circle(frame, center=(int(blue_mean[0]), int(blue_mean[1])), radius=50, color=(255, 0, 0), thickness=20)
                 cv2.circle(frame, center=(int(detected["bottle_center"][0]), int(detected["bottle_center"][1])), radius=50, color=(0, 0, 255), thickness=20)
@@ -181,7 +167,7 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
                                  (int(detected["cap_center"][0]), int(detected["cap_center"][1])),
                                  (255, 0, 0), 3)
             cv2.imshow("a", cv2.resize(frame, (300, 300)))
-            cv2.waitKey(10)
+            cv2.waitKey(1)
 
     cv2.destroyAllWindows()
 
@@ -210,7 +196,9 @@ def main():
         print(f"vid's frame size: {vid_width}x{vid_height}")
 
         # detecting the bottle from each vid's frame and saving it
-        detect_from_long_vid(video, cap, vid_width, vid_height)
+        try:
+            detect_from_long_vid(video, cap, vid_width, vid_height)
+        except: pass
         print(f"finished processing {video}")
 
         # marking that we finished processing this video
