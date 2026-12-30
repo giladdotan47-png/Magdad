@@ -135,15 +135,18 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
 
         if detected and detected["found"] and (not bottle_in_hand) and (not in_between):
             y_bottle = detected["bottle_center"][1]
+            y_cap = detected["cap_center"][1]
             miny = min(miny, y_bottle)
 
             # finding verticality
             basic_needs = len(short_vid_detected) * FRAME_DURATION > MIN_ATTEMPT_DURATION_SECONDS \
                           and len(short_vid_detected) > MIN_FRAMES_PER_ATTEMPT
 
-            successful_throw = flips == 2
+            successful_throw = flips == 2 and y_bottle > y_cap
             vid_too_long = len(short_vid_detected) > 120
             if ((successful_throw or y_bottle > 650) and basic_needs) or vid_too_long:
+                x_bottle = detected["bottle_center"][0]
+                x_cap = detected["cap_center"][0]
                 label = y_bottle
 
                 # filtering out invalid frames
@@ -158,6 +161,10 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
                     print("went too far")
                 elif short_vid_detected == []:
                     print("vid didn't pass")
+                elif abs(x_bottle - x_cap) > MAX_DIFF_OF_VERTICAL_BOTTLE:
+                    print("vid didn't finished vertically")
+                elif not detected_hand:
+                    print("hand not detected at the video - suspicious of faulty vid")
                 else:
                     # saving the results
                     cv2_handler.save_short_vid_processed_data(short_vid_detected, label, vid_path, short_vid_number)
