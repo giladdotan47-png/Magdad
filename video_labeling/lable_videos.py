@@ -1,4 +1,4 @@
-# import sys; from pathlib import Path; sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import sys; from pathlib import Path; sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import cv2
 from static_values import *
 import bottle_detection_api.bottle_detection as detectionAPI
@@ -89,7 +89,7 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
         # we start counting the gap if we don't find a bottle
 
         if frame_idx % 50 == 0:
-            print(f"frame No. {frame_idx}, miny = {miny}, bottle_in_hand = {bottle_in_hand}, in_between = {in_between}")
+            print(f"frame No. {frame_idx}, miny = {miny}, bottle_in_hand = {bottle_in_hand}, in_between = {in_between}, flips = {flips}")
 
         detected = detectionAPI.find_bottle(frame)
         blue_mean = cv2_handler.get_mean_blue(frame)
@@ -104,6 +104,7 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
             short_vid_detected = []
 
             print("started recording")
+            flips = 0
 
             current_sign = sgn(detected["bottle_center"][0] - detected["cap_center"][0])
 

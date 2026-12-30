@@ -58,6 +58,9 @@ def mask_blue(frame):
     # Create masks and combine them
     mask = cv2.inRange(hsv, lower_blue, upper_blue)
 
+    # removing the problematic corner
+    mask[600:, :300] = 0
+
     return cv2.medianBlur(mask, 7)
 
 def get_mean_mask(mask):
@@ -83,10 +86,10 @@ def is_glove_in_frame(frame):
 
 def get_mean_blue(frame):
     mask = mask_blue(frame)
+    cv2.imshow("blue_mask", cv2.resize(mask, (300, 300)))
     return get_mean_mask(mask)
 
     # blue_mask = mask_blue(frame)
-    # cv2.imshow("blue_mask", cv2.resize(blue_mask, (300, 300)))
 
     num_labels, labels, stats, centroids = cv2.connectedComponentsWithStats(mask)
 

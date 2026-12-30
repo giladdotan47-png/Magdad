@@ -12,7 +12,7 @@ warnings.warn(warning_str)
 FRAME_DURATION = 1 / FRAME_RATE
 
 
-SHOW_VID_DURING_PROCESSING = False   # whether to show the video processed during the processing
+SHOW_VID_DURING_PROCESSING = True    # whether to show the video processed during the processing
 GAP_TOL = 15                         # frames of missed detection tolerated inside one attempt
 END_MARKER = 2                       # line's break character
 MIN_POINTS_PER_BOTTLE = 150          # the minimum number of frames that need to be red to consider a bottle in the frame
@@ -59,4 +59,4 @@ lower_red2 = np.array([150, 90, 20])
 upper_red2 = np.array([179, 255, 255])
 
 lower_blue = np.array([90, 100, 90])
-upper_blue = np.array([110, 255, 160])
+upper_blue = np.array([110, 255, 180])
