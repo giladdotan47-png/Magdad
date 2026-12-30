@@ -86,8 +86,7 @@ def is_glove_in_frame(frame):
 
 def get_mean_blue(frame):
     mask = mask_blue(frame)
-    cv2.imshow("blue_mask", cv2.resize(mask, (300, 300)))
-    return get_mean_mask(mask)
+    # cv2.imshow("blue_mask", cv2.resize(mask, (300, 300)))
 
     # blue_mask = mask_blue(frame)
 
