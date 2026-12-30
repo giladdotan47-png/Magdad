@@ -12,7 +12,7 @@ warnings.warn(warning_str)
 FRAME_DURATION = 1 / FRAME_RATE
 
 
-SHOW_VID_DURING_PROCESSING = False    # whether to show the video processed during the processing
+SHOW_VID_DURING_PROCESSING = False   # whether to show the video processed during the processing
 GAP_TOL = 15                         # frames of missed detection tolerated inside one attempt
 END_MARKER = 2                       # line's break character
 MIN_POINTS_PER_BOTTLE = 150          # the minimum number of frames that need to be red to consider a bottle in the frame

@@ -1,9 +1,10 @@
-import sys; from pathlib import Path; sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+# import sys; from pathlib import Path; sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import cv2
 from static_values import *
 import bottle_detection_api.bottle_detection as detectionAPI
 from live_parameters_handler import liveParametersHandler as LPH_API
 import cv2_handler
+import detection_red
 
 def sgn(x):
     return (x > 0) - (x < 0)
@@ -91,7 +92,7 @@ def detect_from_long_vid(vid_path : Path, cap, vid_width, vid_height):
         if frame_idx % 50 == 0:
             print(f"frame No. {frame_idx}, miny = {miny}, bottle_in_hand = {bottle_in_hand}, in_between = {in_between}, flips = {flips}")
 
-        detected = detectionAPI.find_bottle(frame)
+        detected = detection_red.find_bottle(frame)
         blue_mean = cv2_handler.get_mean_blue(frame)
         detected_hand = cv2_handler.is_glove_in_frame(frame)
 
