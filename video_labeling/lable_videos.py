@@ -7,7 +7,9 @@ import cv2_handler
 import detection_red
 
 def sgn(x):
-    return (x > 0) - (x < 0)
+    if x >= 0:
+        return 1
+    return -1
 
 def get_long_videos_names() -> list:
     return sorted(
