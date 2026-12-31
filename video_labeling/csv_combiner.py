@@ -15,3 +15,4 @@ def update_list():
             data += "\n" + new_data
 
         final_file.write(data)
+     wait_list.clear()
