@@ -1,5 +1,5 @@
-from .constants import *
-import operator
+from constants import *
+import pandas as pd
 import numpy as np
 import random
 
@@ -8,6 +8,16 @@ each function returns as follows:
 the X values are in this order: [vid_idx, frame_idx, x_bottle, y_bottle, x_cap, y_cap]
 the labels values are in this order: [vid_idx, label] 
 """
+
+def final_checks(vid_arr, labelArr):
+
+    if labelArr[0][1] != vid_arr[-1][3]:
+        return False
+
+    if abs(vid_arr[-1][2] - vid_arr[-1][4]) * 1280 > MAX_DIFF_OF_VERTICAL_BOTTLE:
+        return False
+
+    return True
 
 def splitNewData() -> None:
     """
@@ -43,8 +53,8 @@ def splitNewData() -> None:
         oldTestData.extend(newDataLines[trainingLines + validationLines:])
         file.writelines(oldTestData)
 
-def rindex(lst, value):
-    return len(lst) - operator.indexOf(reversed(lst), value) - 1
+def rindex(lst : list, value):
+    return len(lst) - list(reversed(lst)).index(value) - 1
 
 def loadDatasetToArrays(data_path):
     with open(data_path, "r") as file:
@@ -53,9 +63,15 @@ def loadDatasetToArrays(data_path):
     final_data_arr = np.zeros((1, DATA_INPUT_SIZE + 2)) # + vid_idx + frame_idx
     final_labels_arr = np.zeros((1, LABELS_INPUT_SIZE + 1)) # + vid_idx
     vid_idx = -1
+    line_idx = -1
     for data in dataLines:
+        if line_idx % 2500 == 0:
+            print(f"{line_idx} / {len(dataLines)}")
         vid_idx += 1
+        line_idx += 1
         data = data.split(",")
+
+        vid_arr = np.zeros((1, DATA_INPUT_SIZE + 2))
 
         # removing the name and the seperator "2"
         try:
@@ -64,14 +80,14 @@ def loadDatasetToArrays(data_path):
             data = data[1:rindex(data, "2")]
 
         # separating the data from the labels
-        data, label = data[2:], data[1]
+        data, label = data[1:], data[0]
 
         # creating the array in the right shape
         frame_idx = -1
         for frameNum in range(int(len(data) / DATA_PER_FRAME)):
             frame_idx += 1
 
-            frameArr = np.zeros((1, DATA_INPUT_SIZE))
+            frameArr = np.zeros((1, DATA_INPUT_SIZE + 2))
             frameArr[0][0] = vid_idx
             frameArr[0][1] = frame_idx
 
@@ -99,24 +115,59 @@ def loadDatasetToArrays(data_path):
                 frameArr[0][frameDataIdx] = float(data[frameNum * DATA_PER_FRAME + 6])
 
             # adding the frame
-            final_data_arr = np.concatenate((final_data_arr, frameArr), axis=0)
+            vid_arr = np.concatenate((vid_arr, frameArr), axis=0)
+
+        vid_arr = vid_arr[1:, :]
 
         # creating the labels array
         labelArr = np.zeros((1, LABELS_INPUT_SIZE + 1))
         labelArr[0][0] = vid_idx
-        for argIdx in range(LABELS_INPUT_SIZE):
-            labelArr[0][argIdx] = float(label[argIdx])
+        labelArr[0][1] = int(label) / 720
 
-        final_labels_arr = np.concatenate((final_labels_arr, labelArr), axis=0)
+        if final_checks(vid_arr, labelArr):
+            final_labels_arr = np.concatenate((final_labels_arr, labelArr), axis=0)
+            final_data_arr = np.concatenate((final_data_arr, vid_arr), axis=0)
+        else:
+            vid_idx -= 1
 
     return final_data_arr, final_labels_arr
 
 
-def loadTrain():
-    return loadDatasetToArrays(TRAIN_DATA_FILENAME)
+def loadTrain(path=None, returnPandas=True):
+    X,Y = None, None
+    if path is None:
+        X, Y = loadDatasetToArrays(TRAIN_DATA_FILENAME)
+    else:
+        X, Y = loadDatasetToArrays(path)
 
-def loadVal():
-    return loadDatasetToArrays(VAL_DATA_FILENAME)
+    if returnPandas:
+        X = pd.DataFrame(X, columns=['vid_idx', 'frame_idx', 'x_bottle', 'y_bottle', 'x_cap', 'y_cap'])
+        Y = pd.DataFrame(Y, columns=['vid_idx', 'vid_lable'])
 
-def loadTest():
-    return loadDatasetToArrays(TEST_DATA_FILENAME)
+    return X, Y
+
+def loadVal(path=None, returnPandas=True):
+    X, Y = None, None
+    if path is None:
+        X, Y = loadDatasetToArrays(VAL_DATA_FILENAME)
+    else:
+        X, Y = loadDatasetToArrays(path)
+
+    if returnPandas:
+        X = pd.DataFrame(X, columns=['vid_idx', 'frame_idx', 'x_bottle', 'y_bottle', 'x_cap', 'y_cap'])
+        Y = pd.DataFrame(Y, columns=['vid_idx', 'vid_lable'])
+
+    return X, Y
+
+def loadTest(path=None, returnPandas=True):
+    X, Y = None, None
+    if path is None:
+        X, Y = loadDatasetToArrays(TEST_DATA_FILENAME)
+    else:
+        X, Y = loadDatasetToArrays(path)
+
+    if returnPandas:
+        X = pd.DataFrame(X, columns=['vid_idx', 'frame_idx', 'x_bottle', 'y_bottle', 'x_cap', 'y_cap'])
+        Y = pd.DataFrame(Y, columns=['vid_idx', 'vid_lable'])
+
+    return X, Y
